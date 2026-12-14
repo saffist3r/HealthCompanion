@@ -16,6 +16,7 @@ from app.models import (
     SportMatch,
     StressLog,
 )
+from app.services.padel import normalize_workouts
 
 CARE_KINDS = {"kine", "osteo", "podologue", "other"}
 SPORT_RESULTS = {"win", "loss", "draw", "completed"}
@@ -104,7 +105,7 @@ def serialize_activity(row: ActivityDay) -> dict:
         "activeMinutes": row.active_minutes,
         "caloriesBurned": row.calories_burned,
         "energyScore": row.energy_score,
-        "workouts": workouts,
+        "workouts": normalize_workouts(workouts) if isinstance(workouts, list) else [],
         "syncedAt": int(row.synced_at.timestamp() * 1000) if row.synced_at else None,
         "source": row.source,
     }

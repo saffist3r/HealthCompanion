@@ -538,6 +538,31 @@ export async function fetchCareVisits(date?: string) {
   return (data.careVisits || []) as any[];
 }
 
+export type PadelMonth = { month: string; days: number; hours: number; avgSessionMin: number; kcal: number };
+export type PadelStats = {
+  months: PadelMonth[];
+  weekdays: number[];
+  summary: null | {
+    since: string;
+    lastPlayed: string;
+    daysPlayed: number;
+    totalHours: number;
+    avgHoursPerMonth: number;
+    avgDaysPerMonth: number;
+    avgSessionMin: number;
+    perWeek: number;
+    longestMin: number;
+    longestDate: string;
+    thisMonthHours: number;
+    thisMonthDays: number;
+  };
+};
+
+export async function fetchPadelStats() {
+  const { data } = await api.get('/health-data/padel');
+  return data as PadelStats;
+}
+
 export async function fetchSportMatches(date?: string) {
   const { data } = await api.get('/health-data/sport-matches', { params: date ? { date } : {} });
   return (data.sportMatches || []) as any[];

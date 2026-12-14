@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-14
+
+### Added
+
+- **Padel dashboard** (web, Journal → Sports): hours per month with the average line, this month, average game length, games per week, which weekdays you play, and since-when totals. Watch games and hand-logged games are merged per day (a split evening counts once; the longer of watch and journal wins)
+- `GET /api/health-data/padel`
+
+### Changed
+
+- Watch workouts without a type ("Other" in Samsung Health, "Workout 0" from Health Connect) are padel, on the phone and the server; Health Connect numbers get their names ("Workout 79" is Walking). Walks and other labelled sessions stay as they are
+- Alembic `0005` (data only) relabels past synced workouts the same way
+
 ## [1.12.0] - 2026-11-24
 
 ### Added
