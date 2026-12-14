@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-12-14
+
+### Added
+
+- **Padel page** (web menu → Padel): Today, Week, Month, Year and All. Time played, games, calories and heart rate against the period before, a chart (last 14 days, last 12 weeks or months), averages, weekdays and the list of games. The Sports panel links to it
+- `GET /api/health-data/padel` returns every day played with its mean and max heart rate
+
+### Changed
+
+- Android versionCode 71 (phone app 1.13.0 sends each session's heart rate)
+
 ## [1.13.0] - 2026-12-14
 
 ### Added

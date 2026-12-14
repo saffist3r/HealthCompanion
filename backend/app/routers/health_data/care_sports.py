@@ -155,7 +155,7 @@ def padel_dashboard(
     """Padel per month (hours, days played, session length) from the watch and manual logs."""
     ids = household_device_ids(db, user)
     if not ids:
-        return {"months": [], "summary": None, "weekdays": [0] * 7}
+        return {"months": [], "days": [], "summary": None, "weekdays": [0] * 7}
     return padel_stats(db, ids)
 
 
