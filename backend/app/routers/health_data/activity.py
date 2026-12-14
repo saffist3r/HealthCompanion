@@ -23,7 +23,7 @@ from app.routers.health_data.common import (
 from app.schemas import (
     ActivityIn,
 )
-from app.services.padel import normalize_workouts
+from app.services.padel import label_day
 
 router = APIRouter()
 
@@ -64,8 +64,8 @@ def upsert_activity(
             db, device_id=device_id, date=body.date, energy_score=body.energyScore
         )
 
-    # Unlabelled watch workouts are padel; Health Connect numbers get their names
-    incoming_workouts = normalize_workouts(body.workouts or [])
+    # Name the day's watch workouts: padel by heart rate or length, walks stay walks
+    incoming_workouts = label_day(body.workouts or [])
     try:
         existing_workouts = json.loads(row.workouts_json or "[]")
         if not isinstance(existing_workouts, list):
