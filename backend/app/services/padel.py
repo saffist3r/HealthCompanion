@@ -1,8 +1,15 @@
 """Padel: the owner's only sport.
 
 The Galaxy Watch has no padel type, so games are recorded as "Other" (Samsung Health) or come
-through Health Connect as "Workout 0" (other workout). Those are padel; walks stay walks.
-This module names synced workouts that way and builds the monthly padel dashboard.
+through Health Connect as "Workout 0" (other workout); sometimes the watch even takes a game for a
+walk. Games last about 1 h 30 or more at a high heart rate, which is how they are told apart:
+
+- with the session's mean heart rate: an unlabelled session at 120 bpm or more is padel, and so
+  is a "walk" of 45 min or more at that rate;
+- without it (older data): a day's unlabelled sessions are padel when they add up to an hour or
+  more (the watch often splits one evening into several sessions). Short one-offs stay "Other".
+
+Walks stay walks. This module labels synced workouts that way and builds the padel dashboard.
 """
 
 from __future__ import annotations
@@ -17,36 +24,58 @@ from sqlalchemy.orm import Session
 from app.models import ActivityDay, SportMatch
 
 PADEL = "Padel"
+PADEL_HR = 120  # mean bpm during a game; walks sit well below
+PADEL_DAY_MIN = 60  # unlabelled minutes in a day that make it a game when there is no heart rate
+WALK_AS_PADEL_MIN = 45
 
 # Unlabelled watch workouts: Samsung Health's "Other", Health Connect's OTHER_WORKOUT (0)
 UNLABELLED = {"other", "other workout", "workout", "workout 0", "custom"}
+WALKS = {"walking", "walk", "workout 79"}
 
 # Health Connect exercise types the phone stores as "Workout <n>"
 HEALTH_CONNECT_NAMES = {"workout 79": "Walking", "workout 56": "Running", "workout 8": "Biking"}
 
 
-def normalize_workout(workout: dict[str, Any]) -> dict[str, Any]:
-    """Return the workout with its real name (padel, walking...) and a sportType."""
-    if not isinstance(workout, dict):
-        return workout
-    name = str(workout.get("name") or "").strip()
-    key = name.lower()
-    out = dict(workout)
-    if key in UNLABELLED:
-        out["name"] = PADEL
-        out["sportType"] = "padel"
-    elif key in HEALTH_CONNECT_NAMES:
-        out["name"] = HEALTH_CONNECT_NAMES[key]
-        out["sportType"] = out["name"].lower()
-    elif key == "padel":
-        out["sportType"] = "padel"
-    elif key in ("walking", "walk"):
-        out["sportType"] = "walking"
+def _mean_hr(workout: dict[str, Any]) -> float | None:
+    try:
+        hr = float(workout.get("meanHr") or 0)
+    except (TypeError, ValueError):
+        return None
+    return hr if hr > 0 else None
+
+
+def label_day(items: list[Any]) -> list[Any]:
+    """Name one day's synced workouts: padel, walking, or left as they are."""
+    workouts = [w for w in items if isinstance(w, dict)]
+    no_hr_unlabelled = sum(
+        _minutes(w.get("durationMin"))
+        for w in workouts
+        if str(w.get("name") or "").strip().lower() in UNLABELLED and _mean_hr(w) is None
+    )
+    out: list[Any] = []
+    for w in items:
+        if not isinstance(w, dict):
+            out.append(w)
+            continue
+        key = str(w.get("name") or "").strip().lower()
+        hr = _mean_hr(w)
+        mins = _minutes(w.get("durationMin"))
+        label: str | None = None
+        if key == "padel":
+            label = PADEL
+        elif key in UNLABELLED:
+            padel = hr >= PADEL_HR if hr is not None else no_hr_unlabelled >= PADEL_DAY_MIN
+            label = PADEL if padel else "Other"
+        elif key in WALKS:
+            padel = hr is not None and hr >= PADEL_HR and mins >= WALK_AS_PADEL_MIN
+            label = PADEL if padel else "Walking"
+        elif key in HEALTH_CONNECT_NAMES:
+            label = HEALTH_CONNECT_NAMES[key]
+        if label is None:
+            out.append(w)
+        else:
+            out.append({**w, "name": label, "sportType": label.lower()})
     return out
-
-
-def normalize_workouts(items: list[Any]) -> list[Any]:
-    return [normalize_workout(w) if isinstance(w, dict) else w for w in items]
 
 
 def _minutes(value: Any) -> int:
@@ -76,8 +105,7 @@ def padel_days(db: Session, device_ids: list[str]) -> dict[str, dict[str, float]
             items = json.loads(row.workouts_json or "[]")
         except json.JSONDecodeError:
             continue
-        for w in items if isinstance(items, list) else []:
-            w = normalize_workout(w)
+        for w in label_day(items) if isinstance(items, list) else []:
             if isinstance(w, dict) and w.get("sportType") == "padel":
                 watch[day]["minutes"] += _minutes(w.get("durationMin"))
                 watch[day]["kcal"] += float(w.get("calories") or 0)

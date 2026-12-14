@@ -4,6 +4,8 @@ export type SamsungWorkout = {
   name: string;
   durationMin: number;
   calories?: number;
+  meanHr?: number;
+  maxHr?: number;
 };
 
 export type SamsungActivity = {
