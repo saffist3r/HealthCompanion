@@ -13,6 +13,7 @@ import MealsPage from './pages/MealsPage';
 import ReportsPage from './pages/ReportsPage';
 import ShareReportPage from './pages/ShareReportPage';
 import SportsPage from './pages/SportsPage';
+import PadelPage from './pages/PadelPage';
 import InjuriesPage from './pages/InjuriesPage';
 import MentalPage from './pages/MentalPage';
 import MorningPage from './pages/MorningPage';
@@ -71,6 +72,7 @@ function AppShell() {
   const links = [
     { to: '/', label: t('nav.dashboard'), end: true as boolean | undefined },
     { to: '/meals', label: t('nav.meals') },
+    { to: '/padel', label: t('padel.title') },
     { to: '/morning', label: t('nav.journal'), group: journal },
     { to: '/reports', label: t('nav.reports'), group: reports },
     { to: '/care-team', label: careText(locale).navTitle, special: true },
@@ -130,6 +132,7 @@ function AppShell() {
         <Routes>
           <Route path="/" element={<DashboardPage />} />
           <Route path="/meals" element={<MealsPage />} />
+          <Route path="/padel" element={<PadelPage />} />
           <Route element={<SubNav items={journal} />}>
             <Route path="/morning" element={<MorningPage />} />
             <Route path="/mental" element={<MentalPage />} />
