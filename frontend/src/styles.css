@@ -2905,3 +2905,109 @@ textarea:focus-visible {
   color: var(--bg);
   background: var(--cyan);
 }
+
+/* Padel dashboard (Journal → Sports) */
+.padel-panel {
+  margin-bottom: 18px;
+}
+
+.padel-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.padel-tile {
+  background: var(--panel-raised);
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.padel-tile span,
+.padel-label {
+  font-family: var(--display);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.padel-tile strong {
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 30px;
+  line-height: 1.1;
+  color: var(--ink);
+}
+
+.padel-tile strong small {
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.padel-tile em {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.padel-tile.hero {
+  border-color: rgba(0, 229, 255, 0.45);
+  box-shadow: inset 0 0 24px rgba(0, 229, 255, 0.08);
+}
+
+.padel-tile.hero strong {
+  color: var(--cyan);
+}
+
+.padel-chart,
+.padel-week {
+  margin-top: 18px;
+}
+
+.padel-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.padel-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.padel-dot {
+  width: 100%;
+  max-width: 44px;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  background: var(--cyan);
+  color: var(--bg);
+  font-family: var(--display);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.padel-foot {
+  margin: 16px 0 0;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+@media (max-width: 640px) {
+  .padel-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

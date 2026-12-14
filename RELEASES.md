@@ -4,11 +4,19 @@ This document explains how releases work and what is included in each release.
 
 **Policy:** never bump `VERSION`, deploy (`./k8s/deploy.sh`), or publish a git/GitHub release without updating `CHANGELOG.md` (and this file / `README.md` when the latest tag or highlights change). Every deploy gets an annotated `vX.Y.Z` tag on the deployed commit.
 
-**Current deploy line:** `1.12.0` (see [CHANGELOG](CHANGELOG.md#1120---2026-11-24)). Latest **tag:** [v1.12.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.12.0).
+**Current deploy line:** `1.13.0` (see [CHANGELOG](CHANGELOG.md#1130---2026-12-14)). Latest **tag:** [v1.13.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.13.0).
 
-Tags: [v1.12.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.12.0) · [v1.11.3](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.11.3) · [v1.11.2](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.11.2) · [v1.11.1](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.11.1) · [v1.11.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.11.0) · [v1.10.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.10.0) · [v1.9.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.9.0) · [v1.8.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.8.0) · [v1.7.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.7.0) · [v1.6.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.6.0) · [v1.5.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.5.0) · [v1.4.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.4.0) · [v1.3.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.3.0) · [v1.2.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.2.0) · [v1.1.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.1.0) · [v1.0.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.0.0)
+Tags: [v1.13.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.13.0) · [v1.12.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.12.0) · [v1.11.3](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.11.3) · [v1.11.2](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.11.2) · [v1.11.1](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.11.1) · [v1.11.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.11.0) · [v1.10.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.10.0) · [v1.9.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.9.0) · [v1.8.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.8.0) · [v1.7.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.7.0) · [v1.6.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.6.0) · [v1.5.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.5.0) · [v1.4.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.4.0) · [v1.3.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.3.0) · [v1.2.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.2.0) · [v1.1.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.1.0) · [v1.0.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.0.0)
 
 Release notes for v1.2–v1.5 also live under [`.github/release-notes/`](.github/release-notes/).
+
+---
+
+## Release v1.13.0
+
+**Date:** 2026-12-14 · **Tag:** [`v1.13.0`](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.13.0)
+
+Padel dashboard on the web; unlabelled watch workouts count as padel. Alembic `0005` relabels past synced workouts (data only). See [CHANGELOG.md](CHANGELOG.md#1130---2026-12-14).
 
 ---
 
