@@ -1,5 +1,6 @@
 package com.saffist3r.healthcompanion.samsunghealth
 
+import kotlin.math.roundToInt
 import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Handler
@@ -336,6 +337,8 @@ class SamsungHealthModule(private val reactContext: ReactApplicationContext) :
                                 name = sessionType?.takeIf { it.isNotBlank() } ?: baseName,
                                 durationMin = mins,
                                 calories = calories,
+                                meanHr = runCatching { session.meanHeartRate?.toDouble() }.getOrNull(),
+                                maxHr = runCatching { session.maxHeartRate?.toDouble() }.getOrNull(),
                             )
                         )
                     }
@@ -373,13 +376,22 @@ class SamsungHealthModule(private val reactContext: ReactApplicationContext) :
         )
     }
 
-    private fun workoutMap(name: String, durationMin: Int, calories: Double?): WritableMap {
+    private fun workoutMap(
+        name: String,
+        durationMin: Int,
+        calories: Double?,
+        meanHr: Double? = null,
+        maxHr: Double? = null,
+    ): WritableMap {
         val m = Arguments.createMap()
         m.putString("name", name.ifBlank { "Workout" })
         m.putInt("durationMin", durationMin)
         if (calories != null && calories > 0) {
             m.putDouble("calories", calories)
         }
+        // Lets the server tell a padel game (high heart rate) from a walk
+        if (meanHr != null && meanHr > 0) m.putInt("meanHr", meanHr.roundToInt())
+        if (maxHr != null && maxHr > 0) m.putInt("maxHr", maxHr.roundToInt())
         return m
     }
 

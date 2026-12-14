@@ -18,6 +18,8 @@ export type ActivityWorkout = {
   name: string;
   durationMin: number;
   calories?: number;
+  meanHr?: number;
+  maxHr?: number;
 };
 
 export type ActivitySnapshot = {
@@ -78,9 +80,9 @@ function rangeForLocalDate(dateKey: string) {
   };
 }
 
-// The watch has no padel type: games come in as "Other" (Samsung Health) or "Workout 0"
-// (Health Connect other workout). Same names as the server's services/padel.py.
-const UNLABELLED_WORKOUTS = new Set(['other', 'other workout', 'workout', 'workout 0', 'custom']);
+// Health Connect exercise types read as numbers. Unlabelled sessions ("Other", "Workout 0") are
+// sent as they are: the server decides which are padel from length and heart rate
+// (backend/app/services/padel.py).
 const HEALTH_CONNECT_NAMES: Record<string, string> = {
   'workout 79': 'Walking',
   'workout 56': 'Running',
@@ -89,7 +91,6 @@ const HEALTH_CONNECT_NAMES: Record<string, string> = {
 
 export function workoutDisplayName(name: string): string {
   const key = name.trim().toLowerCase();
-  if (UNLABELLED_WORKOUTS.has(key)) return 'Padel';
   return HEALTH_CONNECT_NAMES[key] ?? name;
 }
 
@@ -105,6 +106,8 @@ function normalizeSamsungWorkouts(list?: SamsungWorkout[] | null): ActivityWorko
       durationMin: Math.max(0, Math.round(Number(w?.durationMin) || 0)),
       calories:
         typeof w?.calories === 'number' && Number.isFinite(w.calories) ? w.calories : undefined,
+      meanHr: Number(w?.meanHr) > 0 ? Math.round(Number(w.meanHr)) : undefined,
+      maxHr: Number(w?.maxHr) > 0 ? Math.round(Number(w.maxHr)) : undefined,
     }))
     .filter((w) => w.durationMin > 0);
 }
