@@ -16,8 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Watch workouts without a type ("Other" in Samsung Health, "Workout 0" from Health Connect) are padel, on the phone and the server; Health Connect numbers get their names ("Workout 79" is Walking). Walks and other labelled sessions stay as they are
-- Alembic `0005` (data only) relabels past synced workouts the same way
+- Watch workouts without a type ("Other" in Samsung Health, "Workout 0" from Health Connect) are padel when the game is long enough: a day's unlabelled sessions adding up to an hour or more (the watch splits games), or, when the watch sends it, a mean heart rate of 120 bpm or more. A long "walk" at that heart rate is a game too. Short one-offs stay "Other"; walks stay walks
+- The phone sends each Samsung Health session's mean and max heart rate
+- Alembic `0005` (data only) relabels past synced workouts the same way (they have no heart rate, so length decides)
 
 ## [1.12.0] - 2026-11-24
 
