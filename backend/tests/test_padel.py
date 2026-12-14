@@ -75,3 +75,23 @@ def test_averages_skip_partial_first_and_running_month(client, auth_headers) -> 
     # May started on the 4th (partial) and August is running: June and July average
     expected = round((months["2026-06"]["hours"] + months["2026-07"]["hours"]) / 2, 1)
     assert stats["summary"]["avgHoursPerMonth"] == expected
+
+
+def test_days_carry_heart_rate(client, auth_headers) -> None:
+    res = client.post(
+        "/api/health-data/activity",
+        json={
+            "date": "2026-07-02",
+            "steps": 6000,
+            "workouts": [
+                {"name": "Other", "durationMin": 60, "meanHr": 140, "maxHr": 171},
+                {"name": "Other", "durationMin": 30, "meanHr": 125, "maxHr": 150},
+            ],
+            "source": "samsung_health",
+        },
+        headers=auth_headers,
+    )
+    assert res.status_code == 200, res.text
+    days = client.get("/api/health-data/padel", headers=auth_headers).json()["days"]
+    day = next(d for d in days if d["date"] == "2026-07-02")
+    assert day == {"date": "2026-07-02", "minutes": 90, "kcal": 0, "meanHr": 135, "maxHr": 171}

@@ -539,8 +539,10 @@ export async function fetchCareVisits(date?: string) {
 }
 
 export type PadelMonth = { month: string; days: number; hours: number; avgSessionMin: number; kcal: number };
+export type PadelDay = { date: string; minutes: number; kcal: number; meanHr: number | null; maxHr: number | null };
 export type PadelStats = {
   months: PadelMonth[];
+  days: PadelDay[];
   weekdays: number[];
   summary: null | {
     since: string;
