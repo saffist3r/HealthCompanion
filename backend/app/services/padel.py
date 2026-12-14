@@ -91,7 +91,9 @@ def padel_days(db: Session, device_ids: list[str]) -> dict[str, dict[str, float]
     The watch often splits one evening into several sessions, so a day counts once, and when a
     game was both recorded on the watch and logged by hand the larger of the two is kept.
     """
-    watch: dict[str, dict[str, float]] = defaultdict(lambda: {"minutes": 0.0, "kcal": 0.0})
+    watch: dict[str, dict[str, float]] = defaultdict(
+        lambda: {"minutes": 0.0, "kcal": 0.0, "hrMin": 0.0, "hrSum": 0.0, "maxHr": 0.0}
+    )
     q = db.query(ActivityDay)
     if device_ids:
         q = q.filter(ActivityDay.device_id.in_(device_ids))
@@ -107,8 +109,17 @@ def padel_days(db: Session, device_ids: list[str]) -> dict[str, dict[str, float]
             continue
         for w in label_day(items) if isinstance(items, list) else []:
             if isinstance(w, dict) and w.get("sportType") == "padel":
-                watch[day]["minutes"] += _minutes(w.get("durationMin"))
+                mins = _minutes(w.get("durationMin"))
+                watch[day]["minutes"] += mins
                 watch[day]["kcal"] += float(w.get("calories") or 0)
+                hr = _mean_hr(w)
+                if hr is not None and mins:
+                    watch[day]["hrMin"] += mins
+                    watch[day]["hrSum"] += hr * mins
+                try:
+                    watch[day]["maxHr"] = max(watch[day]["maxHr"], float(w.get("maxHr") or 0))
+                except (TypeError, ValueError):
+                    pass
 
     manual: dict[str, float] = defaultdict(float)
     mq = db.query(SportMatch).filter(SportMatch.sport.ilike("padel"))
@@ -121,7 +132,14 @@ def padel_days(db: Session, device_ids: list[str]) -> dict[str, dict[str, float]
     for day in set(watch) | set(manual):
         minutes = max(watch[day]["minutes"] if day in watch else 0, manual.get(day, 0))
         # A hand-logged game without a duration still counts as a day played
-        days[day] = {"minutes": minutes, "kcal": watch[day]["kcal"] if day in watch else 0.0}
+        w = watch[day] if day in watch else None
+        days[day] = {
+            "minutes": minutes,
+            "kcal": w["kcal"] if w else 0.0,
+            # Heart rate averaged over the game's minutes, when the watch sent it
+            "meanHr": round(w["hrSum"] / w["hrMin"]) if w and w["hrMin"] else None,
+            "maxHr": round(w["maxHr"]) if w and w["maxHr"] else None,
+        }
     return days
 
 
@@ -129,7 +147,7 @@ def padel_stats(db: Session, device_ids: list[str], today: date_cls | None = Non
     today = today or date_cls.today()
     days = padel_days(db, device_ids)
     if not days:
-        return {"months": [], "summary": None, "weekdays": [0] * 7}
+        return {"months": [], "days": [], "summary": None, "weekdays": [0] * 7}
 
     first = min(date_cls.fromisoformat(d) for d in days)
     months: list[dict[str, Any]] = []
@@ -161,6 +179,17 @@ def padel_stats(db: Session, device_ids: list[str], today: date_cls | None = Non
     weeks = max(1.0, ((today - first).days + 1) / 7)
     return {
         "months": months,
+        # Every day played, for the padel page's day, week and month views
+        "days": [
+            {
+                "date": d,
+                "minutes": round(v["minutes"]),
+                "kcal": round(v["kcal"]),
+                "meanHr": v["meanHr"],
+                "maxHr": v["maxHr"],
+            }
+            for d, v in sorted(days.items())
+        ],
         "weekdays": weekdays,
         "summary": {
             "since": played[0],

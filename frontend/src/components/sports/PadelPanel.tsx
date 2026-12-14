@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Bar, BarChart, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { fetchPadelStats, type PadelStats } from '../../api';
 import { useLocale } from '../../i18n';
@@ -36,7 +37,16 @@ export default function PadelPanel() {
   const maxDay = Math.max(1, ...(stats?.weekdays ?? [0]));
 
   return (
-    <Panel title={t('padel.title')} subtitle={t('padel.subtitle')} className="padel-panel">
+    <Panel
+      title={t('padel.title')}
+      subtitle={t('padel.subtitle')}
+      className="padel-panel"
+      action={
+        <Link className="btn ghost" to="/padel">
+          {t('padel.seeAll')}
+        </Link>
+      }
+    >
       {error ? <p className="error">{error}</p> : null}
       {stats && !s ? <p className="muted">{t('padel.empty')}</p> : null}
       {s ? (
