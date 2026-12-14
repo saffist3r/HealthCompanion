@@ -2,7 +2,7 @@
   "expo": {
     "name": "Health Companion",
     "slug": "health-companion",
-    "version": "1.12.0",
+    "version": "1.13.0",
     "scheme": "healthcompanion",
     "orientation": "portrait",
     "icon": "./assets/health-companion-logo.png",

@@ -21,6 +21,7 @@ from app.routers.health_data.common import (
     serialize_care_visit,
     serialize_sport_match,
 )
+from app.services.padel import padel_stats
 from app.schemas import (
     CareVisitIn,
     SportMatchIn,
@@ -144,6 +145,18 @@ def list_sport_matches(
         q = q.filter(SportMatch.date == date)
     rows = q.order_by(SportMatch.date.desc(), SportMatch.created_at.desc()).limit(limit).all()
     return {"sportMatches": [serialize_sport_match(r) for r in rows]}
+
+
+@router.get("/padel")
+def padel_dashboard(
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Padel per month (hours, days played, session length) from the watch and manual logs."""
+    ids = household_device_ids(db, user)
+    if not ids:
+        return {"months": [], "summary": None, "weekdays": [0] * 7}
+    return padel_stats(db, ids)
 
 
 @router.delete("/sport-matches/{match_id}")
