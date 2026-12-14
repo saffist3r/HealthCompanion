@@ -14,6 +14,7 @@ import {
 import { fetchActivity, fetchCareVisits, fetchSportMatches, fetchWeekly } from '../api';
 import { ChartTooltipBox, PageHeader, Panel, StatCard } from '../components/ui'
 import { useLocale } from '../i18n';
+import PadelPanel from '../components/sports/PadelPanel';
 
 const SPORT_ICON_KEYS = new Set(['padel', 'gym', 'running', 'cycling', 'swimming', 'walking']);
 
@@ -108,6 +109,8 @@ export default function SportsPage() {
 
       {error ? <p className="error">{error}</p> : null}
       {loading ? <p className="muted">{t('sports.loading')}</p> : null}
+
+      <PadelPanel />
 
       <div className="stat-grid">
         <StatCard

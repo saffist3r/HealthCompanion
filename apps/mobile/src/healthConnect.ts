@@ -78,6 +78,21 @@ function rangeForLocalDate(dateKey: string) {
   };
 }
 
+// The watch has no padel type: games come in as "Other" (Samsung Health) or "Workout 0"
+// (Health Connect other workout). Same names as the server's services/padel.py.
+const UNLABELLED_WORKOUTS = new Set(['other', 'other workout', 'workout', 'workout 0', 'custom']);
+const HEALTH_CONNECT_NAMES: Record<string, string> = {
+  'workout 79': 'Walking',
+  'workout 56': 'Running',
+  'workout 8': 'Biking',
+};
+
+export function workoutDisplayName(name: string): string {
+  const key = name.trim().toLowerCase();
+  if (UNLABELLED_WORKOUTS.has(key)) return 'Padel';
+  return HEALTH_CONNECT_NAMES[key] ?? name;
+}
+
 function workoutMinutes(list: ActivityWorkout[]): number {
   return list.reduce((sum, w) => sum + (Number(w.durationMin) || 0), 0);
 }
@@ -86,7 +101,7 @@ function normalizeSamsungWorkouts(list?: SamsungWorkout[] | null): ActivityWorko
   if (!Array.isArray(list)) return [];
   return list
     .map((w) => ({
-      name: String(w?.name || 'Workout').trim() || 'Workout',
+      name: workoutDisplayName(String(w?.name || 'Workout').trim() || 'Workout'),
       durationMin: Math.max(0, Math.round(Number(w?.durationMin) || 0)),
       calories:
         typeof w?.calories === 'number' && Number.isFinite(w.calories) ? w.calories : undefined,
@@ -287,7 +302,7 @@ async function readHealthConnectWorkouts(
           Math.round((new Date(s.endTime).getTime() - new Date(s.startTime).getTime()) / 60000)
         );
         workouts.push({
-          name: (s.title || `Workout ${s.exerciseType ?? ''}`).trim() || 'Workout',
+          name: workoutDisplayName((s.title || `Workout ${s.exerciseType ?? ''}`).trim() || 'Workout'),
           durationMin,
         });
       }
