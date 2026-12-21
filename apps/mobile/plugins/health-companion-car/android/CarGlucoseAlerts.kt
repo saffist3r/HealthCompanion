@@ -5,9 +5,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
-import androidx.car.app.connection.CarConnection
 import androidx.car.app.notification.CarAppExtender
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -34,30 +31,21 @@ object CarGlucoseAlerts {
     @Volatile
     private var projected = false
 
-    @Volatile
-    private var watching = false
-
-    /** Follow whether Android Auto is projecting; called from the bridge and the car session. */
-    fun watchConnection(context: Context) {
-        if (watching) return
-        watching = true
-        val app = context.applicationContext
-        Handler(Looper.getMainLooper()).post {
-            CarConnection(app).type.observeForever { type ->
-                val was = projected
-                projected = type == CarConnection.CONNECTION_TYPE_PROJECTION
-                // New drive: the first reading sets the baseline instead of posting an update
-                if (projected && !was) app.getSharedPreferences(UPDATE_PREFS, Context.MODE_PRIVATE).edit().clear().apply()
-            }
+    /**
+     * Android Auto is showing our screen: set by the car session while it lives. (Observing
+     * CarConnection instead tied the app to Android Auto's provider process, so Android killed
+     * the app, and its glucose listener, whenever that process died.)
+     */
+    fun setProjected(context: Context, on: Boolean) {
+        val was = projected
+        projected = on
+        // New drive: the first reading sets the baseline instead of posting an update
+        if (on && !was) {
+            context.applicationContext.getSharedPreferences(UPDATE_PREFS, Context.MODE_PRIVATE).edit().clear().apply()
         }
     }
 
-    fun markProjected() {
-        projected = true
-    }
-
     fun check(context: Context, history: List<GlucoseSample>, unit: String) {
-        watchConnection(context)
         if (!projected) return
         val insight = GlucoseTrendEngine.analyze(history, System.currentTimeMillis(), LOW_MG_DL, HIGH_MG_DL)
         val current = insight.current ?: return
