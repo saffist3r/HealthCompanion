@@ -6,6 +6,8 @@ import androidx.car.app.CarAppService
 import androidx.car.app.Screen
 import androidx.car.app.Session
 import androidx.car.app.validation.HostValidator
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 
 /** Entry point Android Auto binds to; it shows one screen with the live glucose. */
 class GlucoseCarAppService : CarAppService() {
@@ -22,9 +24,16 @@ class GlucoseCarAppService : CarAppService() {
 }
 
 class GlucoseCarSession : Session() {
+    init {
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onDestroy(owner: LifecycleOwner) {
+                CarGlucoseAlerts.setProjected(carContext, false)
+            }
+        })
+    }
+
     override fun onCreateScreen(intent: Intent): Screen {
-        CarGlucoseAlerts.markProjected()
-        CarGlucoseAlerts.watchConnection(carContext)
+        CarGlucoseAlerts.setProjected(carContext, true)
         return GlucoseCarScreen(carContext)
     }
 }
