@@ -8,11 +8,26 @@ index 1274a12..72906c5 100644
      implementation 'com.google.code.gson:gson:2.8.6'
 +    implementation 'com.google.android.gms:play-services-wearable:18.1.0'
  }
+diff --git a/node_modules/react-native-android-notification-listener/android/src/main/AndroidManifest.xml b/node_modules/react-native-android-notification-listener/android/src/main/AndroidManifest.xml
+index 3cb5acc..df67d63 100644
+--- a/node_modules/react-native-android-notification-listener/android/src/main/AndroidManifest.xml
++++ b/node_modules/react-native-android-notification-listener/android/src/main/AndroidManifest.xml
+@@ -20,6 +20,10 @@
+ 
+         <service android:name="com.lesimoes.androidnotificationlistener.RNAndroidNotificationListenerHeadlessJsTaskService" />
+ 
++        <receiver
++            android:name="com.lesimoes.androidnotificationlistener.ListenerWatchdog"
++            android:exported="false" />
++
+         <receiver
+             android:name="com.lesimoes.androidnotificationlistener.BootUpReceiver"
+             android:enabled="true"
 diff --git a/node_modules/react-native-android-notification-listener/android/src/main/java/com/lesimoes/androidnotificationlistener/BootUpReceiver.java b/node_modules/react-native-android-notification-listener/android/src/main/java/com/lesimoes/androidnotificationlistener/BootUpReceiver.java
-index 874a350..0f6b8bb 100644
+index 874a350..e552d96 100644
 --- a/node_modules/react-native-android-notification-listener/android/src/main/java/com/lesimoes/androidnotificationlistener/BootUpReceiver.java
 +++ b/node_modules/react-native-android-notification-listener/android/src/main/java/com/lesimoes/androidnotificationlistener/BootUpReceiver.java
-@@ -1,20 +1,27 @@
+@@ -1,20 +1,28 @@
  package com.lesimoes.androidnotificationlistener;
  
  import android.content.BroadcastReceiver;
@@ -42,15 +57,123 @@ index 874a350..0f6b8bb 100644
 +                Log.w("RNAndroidNotificationListener", "rebind after boot failed", e);
              }
 -            context.startService(new Intent(context, RNAndroidNotificationListener.class));
++            ListenerWatchdog.schedule(context);
          }
 -
      }
  }
+diff --git a/node_modules/react-native-android-notification-listener/android/src/main/java/com/lesimoes/androidnotificationlistener/ListenerWatchdog.java b/node_modules/react-native-android-notification-listener/android/src/main/java/com/lesimoes/androidnotificationlistener/ListenerWatchdog.java
+new file mode 100644
+index 0000000..2987edc
+--- /dev/null
++++ b/node_modules/react-native-android-notification-listener/android/src/main/java/com/lesimoes/androidnotificationlistener/ListenerWatchdog.java
+@@ -0,0 +1,101 @@
++package com.lesimoes.androidnotificationlistener;
++
++import android.app.AlarmManager;
++import android.app.PendingIntent;
++import android.content.BroadcastReceiver;
++import android.content.ComponentName;
++import android.content.Context;
++import android.content.Intent;
++import android.content.pm.PackageManager;
++import android.os.Handler;
++import android.os.Looper;
++import android.os.SystemClock;
++import android.provider.Settings;
++import android.service.notification.NotificationListenerService;
++import android.util.Log;
++
++/**
++ * Keeps the CamAPS listener connected.
++ *
++ * When Android kills the app (low memory), it is supposed to bind the notification listener again.
++ * On Samsung it sometimes keeps a stale "already bound" record instead: notification access stays
++ * on, but no notification ever arrives and glucose silently stops. requestRebind() does not clear
++ * that; disabling and enabling the listener component does. Every 5 minutes (and when the app
++ * opens or the phone boots) this checks the listener is connected and repairs it if not.
++ */
++public class ListenerWatchdog extends BroadcastReceiver {
++    private static final String TAG = "RNAndroidNotificationListener";
++    private static final long INTERVAL_MS = 5 * 60 * 1000L;
++    private static final long GRACE_MS = 8000L;
++
++    static volatile boolean connected = false;
++
++    /**
++     * Next check in 5 minutes. A one-shot alarm re-armed on every run: repeating alarms are
++     * stretched to 15 minutes or more, and this one still runs in Doze (Android may then space
++     * it to about 9 minutes).
++     */
++    public static void schedule(Context context) {
++        try {
++            AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
++            if (am == null) return;
++            am.setAndAllowWhileIdle(
++                AlarmManager.ELAPSED_REALTIME_WAKEUP,
++                SystemClock.elapsedRealtime() + INTERVAL_MS,
++                pending(context));
++        } catch (Exception e) {
++            Log.w(TAG, "watchdog: schedule failed", e);
++        }
++    }
++
++    private static PendingIntent pending(Context context) {
++        Intent i = new Intent(context, ListenerWatchdog.class);
++        return PendingIntent.getBroadcast(
++            context, 7301, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
++    }
++
++    private static boolean accessGranted(Context context) {
++        String enabled = Settings.Secure.getString(
++            context.getContentResolver(), "enabled_notification_listeners");
++        return enabled != null && enabled.contains(context.getPackageName());
++    }
++
++    /** Ask for a rebind, then force one if the listener is still not connected after a grace period. */
++    public static void heal(Context context, Runnable done) {
++        final Context app = context.getApplicationContext();
++        if (connected || !accessGranted(app)) {
++            if (done != null) done.run();
++            return;
++        }
++        final ComponentName cn = new ComponentName(app, RNAndroidNotificationListener.class);
++        try {
++            NotificationListenerService.requestRebind(cn);
++        } catch (Exception e) {
++            Log.w(TAG, "watchdog: requestRebind failed", e);
++        }
++        new Handler(Looper.getMainLooper()).postDelayed(() -> {
++            try {
++                if (!connected && accessGranted(app)) {
++                    Log.w(TAG, "watchdog: listener not connected, resetting it");
++                    PackageManager pm = app.getPackageManager();
++                    pm.setComponentEnabledSetting(cn,
++                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
++                    pm.setComponentEnabledSetting(cn,
++                        PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
++                    NotificationListenerService.requestRebind(cn);
++                }
++            } catch (Exception e) {
++                Log.w(TAG, "watchdog: reset failed", e);
++            } finally {
++                if (done != null) done.run();
++            }
++        }, GRACE_MS);
++    }
++
++    @Override
++    public void onReceive(Context context, Intent intent) {
++        final PendingResult result = goAsync();
++        schedule(context);
++        heal(context, result::finish);
++    }
++}
 diff --git a/node_modules/react-native-android-notification-listener/android/src/main/java/com/lesimoes/androidnotificationlistener/RNAndroidNotificationListener.java b/node_modules/react-native-android-notification-listener/android/src/main/java/com/lesimoes/androidnotificationlistener/RNAndroidNotificationListener.java
-index 350e4c2..064f31f 100644
+index 350e4c2..cd38e03 100644
 --- a/node_modules/react-native-android-notification-listener/android/src/main/java/com/lesimoes/androidnotificationlistener/RNAndroidNotificationListener.java
 +++ b/node_modules/react-native-android-notification-listener/android/src/main/java/com/lesimoes/androidnotificationlistener/RNAndroidNotificationListener.java
-@@ -6,17 +6,62 @@ import android.content.Context;
+@@ -6,17 +6,72 @@ import android.content.Context;
  import android.service.notification.NotificationListenerService;
  import android.service.notification.StatusBarNotification;
  import android.util.Log;
@@ -85,8 +208,18 @@ index 350e4c2..064f31f 100644
 +    private static final ExecutorService CAPAPS_EXECUTOR = Executors.newSingleThreadExecutor();
 +
 +    @Override
++    public void onListenerDisconnected() {
++        super.onListenerDisconnected();
++        ListenerWatchdog.connected = false;
++        Log.w(TAG, "CapAPS: listener disconnected, asking for a rebind");
++        ListenerWatchdog.heal(this, null);
++    }
++
++    @Override
 +    public void onListenerConnected() {
 +        super.onListenerConnected();
++        ListenerWatchdog.connected = true;
++        ListenerWatchdog.schedule(this);
 +        Log.i(TAG, "CapAPS: listener connected — scanning active notifications");
 +        try {
 +            StatusBarNotification[] active = getActiveNotifications();
@@ -114,7 +247,7 @@ index 350e4c2..064f31f 100644
  
          if (statusBarNotification == null || statusBarNotification.extras == null) {
              Log.d(TAG, "The notification received has no data");
-@@ -39,6 +84,479 @@ public class RNAndroidNotificationListener extends NotificationListenerService {
+@@ -39,6 +94,479 @@ public class RNAndroidNotificationListener extends NotificationListenerService {
          context.startService(serviceIntent);
      }
  
@@ -596,10 +729,10 @@ index 350e4c2..064f31f 100644
  }
 \ No newline at end of file
 diff --git a/node_modules/react-native-android-notification-listener/android/src/main/java/com/lesimoes/androidnotificationlistener/RNAndroidNotificationListenerModule.java b/node_modules/react-native-android-notification-listener/android/src/main/java/com/lesimoes/androidnotificationlistener/RNAndroidNotificationListenerModule.java
-index 2bd7b44..58c9829 100644
+index 2bd7b44..7a4ca60 100644
 --- a/node_modules/react-native-android-notification-listener/android/src/main/java/com/lesimoes/androidnotificationlistener/RNAndroidNotificationListenerModule.java
 +++ b/node_modules/react-native-android-notification-listener/android/src/main/java/com/lesimoes/androidnotificationlistener/RNAndroidNotificationListenerModule.java
-@@ -52,4 +52,23 @@ public class RNAndroidNotificationListenerModule extends ReactContextBaseJavaMod
+@@ -52,4 +52,25 @@ public class RNAndroidNotificationListenerModule extends ReactContextBaseJavaMod
              this.reactContext.startActivity(i);
          }
      }
@@ -616,7 +749,9 @@ index 2bd7b44..58c9829 100644
 +                this.reactContext,
 +                RNAndroidNotificationListener.class
 +            );
-+            android.service.notification.NotificationListenerService.requestRebind(cn);
++            // Repairs a stale binding too, and keeps checking every 5 minutes
++            ListenerWatchdog.schedule(this.reactContext);
++            ListenerWatchdog.heal(this.reactContext, null);
 +            promise.resolve(true);
 +        } catch (Exception e) {
 +            promise.reject("REBIND_FAILED", e.getMessage(), e);
