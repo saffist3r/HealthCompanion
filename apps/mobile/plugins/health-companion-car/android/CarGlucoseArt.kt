@@ -283,5 +283,95 @@ object CarGlucoseArt {
         return bmp
     }
 
+    // ---- Four square tiles for the car grid screen -------------------------------------------
+
+    private const val T = 480
+
+    private fun tileCanvas(): Pair<Bitmap, Canvas> {
+        val bmp = Bitmap.createBitmap(T, T, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawRoundRect(RectF(0f, 0f, T.toFloat(), T.toFloat()), 40f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = NAVY })
+        return bmp to c
+    }
+
+    private fun text(size: Float, color: Int, bold: Boolean = true) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = if (bold) condensedBold else condensed; textSize = size; this.color = color; textAlign = Paint.Align.CENTER
+    }
+
+    /** Reading and trend arrow inside a log-scale ring coloured by zone. */
+    fun readingTile(insight: GlucoseInsight, unit: String, accent: Int): Bitmap {
+        val (bmp, c) = tileCanvas()
+        val cx = T / 2f
+        val r = 180f
+        val oval = RectF(cx - r, cx - r, cx + r, cx + r)
+        val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 30f; strokeCap = Paint.Cap.ROUND; color = PANEL }
+        c.drawArc(oval, 135f, 270f, false, ring)
+        val current = insight.current
+        if (current != null) {
+            val t = ((ln(current.mgDl.coerceIn(40.0, 400.0)) - ln(40.0)) / (ln(400.0) - ln(40.0))).toFloat()
+            c.drawArc(oval, 135f, (270f * t).coerceAtLeast(4f), false, Paint(ring).apply { color = accent })
+            val value = CarGlucoseText.value(current.mgDl, unit)
+            c.drawText(value, cx, cx + 40f, text(if (value.length > 3) 130f else 150f, accent))
+            val arrow = if (insight.isStale) "" else CarGlucoseText.arrow(insight.arrow)
+            if (arrow.isNotEmpty()) c.drawText(arrow, cx, cx + 140f, text(84f, accent, bold = false))
+        } else {
+            c.drawText("--", cx, cx + 40f, text(150f, MUTED))
+        }
+        return bmp
+    }
+
+    /** The last 3 hours and the 30-minute projection, no labels. */
+    fun curveTile(history: List<GlucoseSample>, insight: GlucoseInsight, now: Long, accent: Int): Bitmap {
+        val (bmp, c) = tileCanvas()
+        val spark = spark(history, insight, now, accent, T - 40, T - 120)
+        c.drawBitmap(spark, 20f, 60f, null)
+        return bmp
+    }
+
+    /** Low/high warning when one is coming, otherwise the value in 30 minutes. */
+    fun forecastTile(insight: GlucoseInsight, unit: String): Bitmap {
+        val (bmp, c) = tileCanvas()
+        val cx = T / 2f
+        val fr = CarGlucoseText.fr
+        val low = insight.minutesToLow
+        val high = insight.minutesToHigh
+        val forecast = insight.prediction.lastOrNull()
+        when {
+            insight.isStale -> c.drawText("--", cx, cx + 40f, text(150f, MUTED))
+            low != null || high != null -> {
+                val color = if (low != null) RED else AMBER
+                c.drawRoundRect(RectF(0f, 0f, T.toFloat(), T.toFloat()), 40f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = withAlpha(color, 40) })
+                val word = if (low != null) (if (fr) "HYPO" else "LOW") else (if (fr) "HAUT" else "HIGH")
+                c.drawText(word, cx, cx - 30f, text(96f, color))
+                c.drawText("~${low ?: high} min", cx, cx + 90f, text(96f, Color.WHITE))
+            }
+            forecast != null -> {
+                c.drawText(if (fr) "dans 30 min" else "in 30 min", cx, cx - 90f, text(44f, MUTED, bold = false))
+                c.drawText(CarGlucoseText.value(forecast.mgDl, unit), cx, cx + 60f, text(150f, CYAN))
+                c.drawText(CarGlucoseText.unitLabel(unit), cx, cx + 130f, text(44f, MUTED, bold = false))
+            }
+            else -> c.drawText("--", cx, cx + 40f, text(150f, MUTED))
+        }
+        return bmp
+    }
+
+    /** Time in range over the last 3 hours as a donut. */
+    fun rangeTile(insight: GlucoseInsight): Bitmap {
+        val (bmp, c) = tileCanvas()
+        val cx = T / 2f
+        val r = 160f
+        val oval = RectF(cx - r, cx - r, cx + r, cx + r)
+        val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 46f; color = PANEL }
+        c.drawArc(oval, 0f, 360f, false, ring)
+        val pct = insight.timeInRangePct
+        if (pct != null) {
+            if (pct > 0) c.drawArc(oval, -90f, 360f * pct / 100f, false, Paint(ring).apply { color = MINT; strokeCap = Paint.Cap.ROUND })
+            c.drawText("$pct%", cx, cx + 40f, text(110f, Color.WHITE))
+        } else {
+            c.drawText("--", cx, cx + 40f, text(110f, MUTED))
+        }
+        return bmp
+    }
+
     private fun withAlpha(color: Int, alpha: Int) = Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
 }

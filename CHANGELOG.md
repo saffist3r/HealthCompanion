@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.15.3] - 2026-12-22
+
+### Changed
+
+- Android Auto screen is now four large tiles (grid template): reading in a zone-coloured ring, last 3 hours, 30-minute forecast (or a coming low/high warning), time in range. A message replaces them until the first reading
+- Android versionCode 76 (internal testing)
+
 ## [1.15.2] - 2026-12-22
 
 ### Changed

@@ -1,24 +1,23 @@
 package com.saffist3r.healthcompanion.car
 
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
 import android.os.Handler
 import android.os.Looper
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
 import androidx.car.app.model.CarIcon
-import androidx.car.app.model.Pane
-import androidx.car.app.model.PaneTemplate
-import androidx.car.app.model.Row
+import androidx.car.app.model.GridItem
+import androidx.car.app.model.GridTemplate
+import androidx.car.app.model.ItemList
+import androidx.car.app.model.MessageTemplate
 import androidx.car.app.model.Template
 import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 
 /**
- * The car screen: two short rows (reading, forecast) next to the HUD panel from
- * [CarGlucoseArt]. Redraws on every new reading and once a minute for the age.
+ * The car screen: four large tiles drawn by [CarGlucoseArt] (reading, last 3 hours,
+ * forecast or coming low/high, time in range). Redraws on every new reading and once a minute for the age.
  */
 class GlucoseCarScreen(carContext: CarContext) : Screen(carContext), DefaultLifecycleObserver {
     private val handler = Handler(Looper.getMainLooper())
@@ -45,28 +44,49 @@ class GlucoseCarScreen(carContext: CarContext) : Screen(carContext), DefaultLife
     }
 
     override fun onGetTemplate(): Template {
-        val model = CarGlucoseModel.build(CarGlucoseStore.snapshot(carContext), System.currentTimeMillis())
-        val pane = Pane.Builder()
-        model.rows.forEachIndexed { i, (title, text) ->
-            val row = Row.Builder().setTitle(title)
-            if (text != null) row.addText(text)
-            if (i == 0 && model.insight.current != null) row.setImage(dot(CarGlucoseArt.zoneColor(model.zone)))
-            pane.addRow(row.build())
+        val now = System.currentTimeMillis()
+        val model = CarGlucoseModel.build(CarGlucoseStore.snapshot(carContext), now)
+        val insight = model.insight
+        val fr = CarGlucoseText.fr
+        if (insight.current == null) {
+            return MessageTemplate.Builder(
+                if (fr) "Elle s’affiche dès que CamAPS envoie une mesure." else "It shows up as soon as CamAPS sends a reading."
+            ).setTitle(if (fr) "Pas encore de glycémie" else "No glucose yet").build()
         }
-        if (model.insight.current != null && carContext.carAppApiLevel >= 4) {
-            pane.setImage(CarIcon.Builder(IconCompat.createWithBitmap(model.art())).build())
+        val unit = model.snapshot.unit
+        val accent = CarGlucoseArt.zoneColor(model.zone)
+        val status = if (insight.isStale) {
+            (if (fr) "Pas de nouvelle mesure" else "No new reading")
+        } else {
+            CarGlucoseText.zoneWord(model.zone).ifEmpty { CarGlucoseText.unitLabel(unit) }
         }
-        return PaneTemplate.Builder(pane.build())
+        val forecastTitle = when {
+            insight.minutesToLow != null -> if (fr) "Hypo à venir" else "Low coming"
+            insight.minutesToHigh != null -> if (fr) "Haut à venir" else "High coming"
+            else -> if (fr) "Prévision" else "Forecast"
+        }
+        val items = ItemList.Builder()
+            .addItem(tile(CarGlucoseArt.readingTile(insight, unit, accent), status, CarGlucoseText.ago(insight.ageMs)))
+            .addItem(tile(CarGlucoseArt.curveTile(model.snapshot.history, insight, now, accent),
+                if (fr) "3 dernières heures" else "Last 3 hours", if (fr) "cible 70–180" else "target 70–180"))
+            .addItem(tile(CarGlucoseArt.forecastTile(insight, unit), forecastTitle,
+                if (insight.isStale) "" else CarGlucoseText.trendWord(insight.arrow)))
+            .addItem(tile(CarGlucoseArt.rangeTile(insight), if (fr) "Dans la cible" else "In range", if (fr) "3 dernières h" else "last 3 h"))
+            .build()
+        return GridTemplate.Builder()
+            .setSingleList(items)
             .setTitle("Health Companion")
             .build()
     }
 
-    private fun dot(color: Int): CarIcon {
-        val size = 96
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        Canvas(bmp).drawCircle(size / 2f, size / 2f, size * 0.36f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
-        return CarIcon.Builder(IconCompat.createWithBitmap(bmp)).build()
+    private fun tile(bitmap: Bitmap, title: String, text: String): GridItem {
+        val item = GridItem.Builder()
+            .setTitle(title)
+            .setImage(CarIcon.Builder(IconCompat.createWithBitmap(bitmap)).build(), GridItem.IMAGE_TYPE_LARGE)
+        if (text.isNotEmpty()) item.setText(text)
+        return item.build()
     }
+
 }
 
 /** What the car screen shows, also used by the phone app's Android Auto preview. */
