@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.15.1] - 2026-12-22
+
+### Changed
+
+- Phone app 1.15.1 (versionCode 74) on Google Play internal testing, with the delete account button and the widget
+- Removed expo-audio's unused media playback service and its `FOREGROUND_SERVICE_MEDIA_PLAYBACK` permission (`plugins/withoutMediaPlaybackService.js`)
+- Shorter README with a "Join the test" section; setup, deploy and troubleshooting moved to `docs/setup.md`
+
 ## [1.15.0] - 2026-12-22
 
 ### Added

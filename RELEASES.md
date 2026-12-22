@@ -4,11 +4,27 @@ This document explains how releases work and what is included in each release.
 
 **Policy:** never bump `VERSION`, deploy (`./k8s/deploy.sh`), or publish a git/GitHub release without updating `CHANGELOG.md` (and this file / `README.md` when the latest tag or highlights change). Every deploy gets an annotated `vX.Y.Z` tag on the deployed commit.
 
-**Current deploy line:** `1.14.0` (see [CHANGELOG](CHANGELOG.md#1140---2026-12-14)). Latest **tag:** [v1.14.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.14.0).
+**Current deploy line:** server `1.15.0`, phone `1.15.1` (see [CHANGELOG](CHANGELOG.md)). Latest **tag:** [v1.15.1](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.15.1).
 
-Tags: [v1.14.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.14.0) · [v1.13.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.13.0) · [v1.12.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.12.0) · [v1.11.3](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.11.3) · [v1.11.2](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.11.2) · [v1.11.1](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.11.1) · [v1.11.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.11.0) · [v1.10.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.10.0) · [v1.9.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.9.0) · [v1.8.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.8.0) · [v1.7.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.7.0) · [v1.6.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.6.0) · [v1.5.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.5.0) · [v1.4.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.4.0) · [v1.3.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.3.0) · [v1.2.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.2.0) · [v1.1.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.1.0) · [v1.0.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.0.0)
+Tags: [v1.15.1](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.15.1) · [v1.15.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.15.0) · [v1.14.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.14.0) · [v1.13.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.13.0) · [v1.12.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.12.0) · [v1.11.3](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.11.3) · [v1.11.2](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.11.2) · [v1.11.1](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.11.1) · [v1.11.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.11.0) · [v1.10.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.10.0) · [v1.9.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.9.0) · [v1.8.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.8.0) · [v1.7.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.7.0) · [v1.6.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.6.0) · [v1.5.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.5.0) · [v1.4.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.4.0) · [v1.3.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.3.0) · [v1.2.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.2.0) · [v1.1.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.1.0) · [v1.0.0](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.0.0)
 
 Release notes for v1.2–v1.5 also live under [`.github/release-notes/`](.github/release-notes/).
+
+---
+
+## Release v1.15.1
+
+**Date:** 2026-12-22 · **Tag:** [`v1.15.1`](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.15.1)
+
+Phone app 1.15.1 on Google Play internal testing (delete account, widget, fewer permissions) and a simpler README with links to join the test. See [CHANGELOG.md](CHANGELOG.md#1151---2026-12-22).
+
+---
+
+## Release v1.15.0
+
+**Date:** 2026-12-22 · **Tag:** [`v1.15.0`](https://github.com/saffist3r/HealthCompanion/releases/tag/v1.15.0)
+
+Privacy page, account deletion, per-account data and the phone widget. See [CHANGELOG.md](CHANGELOG.md#1150---2026-12-22).
 
 ---
 
