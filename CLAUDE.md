@@ -19,7 +19,9 @@ The owner's personal diabetes companion (https://healthcompanion.saffist3r.xyz):
 ## Commits
 
 - Cloud-session branches arrive authored by Claude with co-author/session trailers on `claude/...` branches. Before merging one, rewrite authors to the owner and strip the trailers; branch names follow `feature/`, `bug/`, `chore/`.
-- Dependabot PRs: check and apply them when asked; delete merged branches.
+- Only the owner (Saffist3r) may appear as author or committer on `main`, so no bot or AI ever shows up in GitHub contributors.
+- Dependabot PRs: never merge them on GitHub. Apply the change as the owner's own commit (copy the version bumps, refresh lockfiles, run the tests), push to `main`, then close the PR with a comment pointing at that commit and delete its branch.
+- No `Co-Authored-By`, `Signed-off-by: dependabot` or session trailers in commit messages.
 
 ## Product notes
 
