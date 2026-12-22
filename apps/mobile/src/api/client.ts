@@ -829,3 +829,25 @@ export async function fetchWatchouts(): Promise<Watchout[]> {
   const data = await ensureOk(res);
   return (data.watchouts || []) as Watchout[];
 }
+
+export type DeleteAccountResult = 'deleted' | 'wrong-password' | 'error';
+
+/**
+ * Permanently delete the signed-in account and all its server data.
+ * 204 = deleted, 403 = wrong password, anything else = generic error.
+ */
+export async function deleteAccount(password: string): Promise<DeleteAccountResult> {
+  let res: Response;
+  try {
+    res = await fetch(`${await base()}/auth/me`, {
+      method: 'DELETE',
+      headers: await headers(),
+      body: JSON.stringify({ password }),
+    });
+  } catch {
+    return 'error';
+  }
+  if (res.status === 204 || res.status === 200) return 'deleted';
+  if (res.status === 403) return 'wrong-password';
+  return 'error';
+}

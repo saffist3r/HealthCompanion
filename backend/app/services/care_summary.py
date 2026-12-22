@@ -15,9 +15,9 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.services.body_profile import profile_for_devices
 from app.models import (
     ActivityDay,
-    BodyProfile,
     CareShare,
     DayCheckIn,
     GlucoseSample,
@@ -77,7 +77,7 @@ def _percentile(sorted_vals: list[float], pct: float) -> float:
 
 
 def _scoped(query, column, device_ids: list[str]):
-    return query.filter(column.in_(device_ids)) if device_ids else query
+    return query.filter(column.in_(device_ids))
 
 
 def glucose_metrics(points: list[dict[str, Any]]) -> dict[str, Any]:
@@ -355,7 +355,7 @@ def _episode_analysis(
         .filter(StressLog.date >= ctx_start_key, StressLog.date <= end_key)
         .all()
     ]
-    profile = db.get(BodyProfile, "default")
+    profile = profile_for_devices(db, device_ids)
     high_target = float(profile.tir_high_mgdl) if profile and profile.tir_high_mgdl else 180.0
     set_changed_at = _ms(profile.cannula_changed_at) if profile and profile.cannula_changed_at else None
 

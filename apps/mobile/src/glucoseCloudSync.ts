@@ -110,6 +110,11 @@ export async function pushGlucoseToCloud(reading: GlycemiaReading): Promise<void
   }
 }
 
+/** Drop readings queued for upload (used when the account is deleted). */
+export async function clearGlucosePending(): Promise<void> {
+  await AsyncStorage.removeItem(PENDING_KEY);
+}
+
 /** Retry any readings that failed or were queued before sign-in. */
 export async function flushGlucosePending(): Promise<number> {
   return syncLocalGlucoseToCloud();

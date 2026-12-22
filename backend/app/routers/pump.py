@@ -200,11 +200,8 @@ def cleanup_duplicates_endpoint(
     """One-shot collapse of redundant CapAPS insulin / alert rows."""
     ids = household_device_ids(db, user)
     removed = 0
-    if ids:
-        for device_id in ids:
-            removed += cleanup_pump_duplicates(db, device_id=device_id)
-    else:
-        removed = cleanup_pump_duplicates(db)
+    for device_id in ids:
+        removed += cleanup_pump_duplicates(db, device_id=device_id)
     return {"ok": True, "removed": removed}
 
 
@@ -216,9 +213,7 @@ def list_pump_events(
     db: Session = Depends(get_db),
 ) -> dict:
     ids = household_device_ids(db, user)
-    q = db.query(PumpLogEvent)
-    if ids:
-        q = q.filter(PumpLogEvent.device_id.in_(ids))
+    q = db.query(PumpLogEvent).filter(PumpLogEvent.device_id.in_(ids))
     if date:
         start = datetime.strptime(date, "%Y-%m-%d")
         end = datetime.combine(start.date(), time(23, 59, 59, 999999))

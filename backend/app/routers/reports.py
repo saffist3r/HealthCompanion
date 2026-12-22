@@ -9,7 +9,7 @@ from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import household_device_ids, require_user
+from app.core.deps import household_device_ids, primary_user, require_user
 from app.i18n import household_locale
 from app.models import (
     ActivityDay,
@@ -88,17 +88,18 @@ def _pick_activity(rows: list[ActivityDay]) -> ActivityDay | None:
     return best
 
 
-def _load_daily(db: Session, device_ids: list[str], date: str) -> dict:
+def _load_daily(db: Session, device_ids: list[str], date: str, user_id: str | None) -> dict:
+    """One day's report from ``device_ids`` plus ``user_id``'s profile and weight."""
     from app.services.body_profile import (
         compute_targets_for_day,
-        household_glucose_targets,
         latest_weight,
+        user_glucose_targets,
         serialize_weight,
     )
 
-    targets = compute_targets_for_day(db, date)
-    glucose_targets = household_glucose_targets(db)
-    weight_row = latest_weight(db, on_or_before=date)
+    targets = compute_targets_for_day(db, date, user_id)
+    glucose_targets = user_glucose_targets(db, user_id)
+    weight_row = latest_weight(db, user_id, on_or_before=date)
     weight = serialize_weight(weight_row) if weight_row else None
 
     if not device_ids:
@@ -260,7 +261,7 @@ def daily_report(
     db: Session = Depends(get_db),
 ) -> dict:
     day = _report_day(date)
-    return _load_daily(db, household_device_ids(db, user), day)
+    return _load_daily(db, household_device_ids(db, user), day, user.id)
 
 
 @router.post("/daily/voice")
@@ -279,7 +280,7 @@ async def daily_report_voice(
         raise HTTPException(status_code=503, detail="Gemini is not configured on the server")
 
     day = _report_day(date)
-    daily = _load_daily(db, household_device_ids(db, user), day)
+    daily = _load_daily(db, household_device_ids(db, user), day, user.id)
     try:
         # Gemini + TTS are sync; keep the event loop free for /health probes.
         return await asyncio.to_thread(generate_daily_voice_briefing, daily)
@@ -306,7 +307,7 @@ async def daily_report_voice_video(
         raise HTTPException(status_code=503, detail="Gemini is not configured on the server")
 
     day = _report_day(date)
-    daily = _load_daily(db, household_device_ids(db, user), day)
+    daily = _load_daily(db, household_device_ids(db, user), day, user.id)
     try:
         return await asyncio.to_thread(generate_daily_voice_video, daily)
     except RuntimeError as exc:
@@ -324,9 +325,9 @@ def daily_report_pdf(
 ) -> Response:
     """Downloadable PDF with Gemini AI insights for the selected day."""
     day = _report_day(date)
-    locale = household_locale(db)
-    daily = _load_daily(db, household_device_ids(db, user), day)
-    ai, _ = archive_daily_debrief(db, daily, display_locale=locale)
+    locale = household_locale(db, user.id)
+    daily = _load_daily(db, household_device_ids(db, user), day, user.id)
+    ai, _ = archive_daily_debrief(db, daily, display_locale=locale, user_id=user.id)
     share = get_or_create_share(db, date=day, user_id=user.id)
     pdf = build_daily_pdf(
         daily=daily, ai=ai, share_url=share_page_url(share.token), locale=locale
@@ -366,10 +367,12 @@ def shared_report_pdf(token: str, db: Session = Depends(get_db)) -> Response:
     share = get_valid_share(db, token)
     if not share:
         raise HTTPException(status_code=404, detail="Share link not found or expired")
-    locale = household_locale(db)
     creator = db.get(User, share.created_by_user_id) if share.created_by_user_id else None
-    daily = _load_daily(db, household_device_ids(db, creator), share.date)
-    ai, _ = archive_daily_debrief(db, daily, display_locale=locale)
+    if creator is None:
+        raise HTTPException(status_code=404, detail="Share link not found or expired")
+    locale = household_locale(db, creator.id)
+    daily = _load_daily(db, household_device_ids(db, creator), share.date, creator.id)
+    ai, _ = archive_daily_debrief(db, daily, display_locale=locale, user_id=creator.id)
     pdf = build_daily_pdf(
         daily=daily, ai=ai, share_url=share_page_url(share.token), locale=locale
     )
@@ -407,8 +410,12 @@ def daily_report_email(
     """Email today's (or selected day's) AI PDF report to REPORT_EMAIL_TO."""
     if not smtp_configured():
         raise HTTPException(status_code=503, detail="SMTP is not configured on the server")
+    owner = primary_user(db)
+    if owner is None or owner.id != user.id:
+        # REPORT_EMAIL_TO is the server owner's address: never mail another account's data there.
+        raise HTTPException(status_code=403, detail="Only the server owner's account can email the daily report")
     try:
-        return send_daily_report_email(db, date=date)
+        return send_daily_report_email(db, date=date, user=user)
     except Exception as exc:  # noqa: BLE001
         logger.exception("Daily report email failed")
         raise HTTPException(status_code=500, detail=str(exc)) from exc
@@ -421,7 +428,7 @@ def list_debriefs(
     db: Session = Depends(get_db),
 ) -> dict:
     """List archived day debriefs (newest first)."""
-    rows = list_day_debriefs(db, limit=limit)
+    rows = list_day_debriefs(db, user_id=user.id, limit=limit)
     return {"debriefs": [serialize_day_debrief(r, full=False) for r in rows]}
 
 
@@ -434,7 +441,7 @@ def get_debrief(
     """Full archived debrief for a calendar date."""
     if not date or len(date) != 10:
         raise HTTPException(status_code=400, detail="date (YYYY-MM-DD) required")
-    row = get_day_debrief(db, date)
+    row = get_day_debrief(db, date, user_id=user.id)
     if not row:
         raise HTTPException(status_code=404, detail="No debrief archived for this date")
     return serialize_day_debrief(row, full=True)
@@ -448,10 +455,10 @@ def rag_archive(
 ) -> dict:
     """Unified RAG archive: daily debrief facts + saved workout plans."""
     ids = household_device_ids(db, user)
-    debrief_rows = list_day_debriefs(db, limit=limit)
+    debrief_rows = list_day_debriefs(db, user_id=user.id, limit=limit)
     debriefs = [serialize_day_debrief(r, full=False) for r in debrief_rows]
     workout_plans: list[dict] = []
-    if ids:
+    if ids is not None:
         rows = (
             db.query(WorkoutPlan)
             .filter(WorkoutPlan.device_id.in_(ids))
@@ -472,13 +479,13 @@ def export_rag_archive(
 ) -> Response:
     """Bulk download: JSON (RAG) or ZIP (JSON + all archived PDFs)."""
     ids = household_device_ids(db, user)
-    rows = list_day_debriefs(db, limit=limit)
+    rows = list_day_debriefs(db, user_id=user.id, limit=limit)
     if not rows:
         raise HTTPException(status_code=404, detail="No archived debriefs to export")
 
     stamp = datetime.now().strftime("%Y-%m-%d")
     if format == "json":
-        body = build_rag_archive_json(db, device_ids=ids, limit=limit)
+        body = build_rag_archive_json(db, device_ids=ids, user_id=user.id, limit=limit)
         filename = f"health-companion-rag-archive-{stamp}.json"
         return Response(
             content=body,
@@ -486,10 +493,11 @@ def export_rag_archive(
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )
 
-    locale = household_locale(db)
+    locale = household_locale(db, user.id)
     body = build_rag_archive_zip(
         db,
         device_ids=ids,
+        user_id=user.id,
         limit=limit,
         locale=locale,
         load_daily=_load_daily,
@@ -514,9 +522,9 @@ def life_assessment(
         raise HTTPException(status_code=400, detail="end must be YYYY-MM-DD")
     period_start, period_end, keys = rolling_date_keys(end_date=end, days=days)
     ids = household_device_ids(db, user)
-    daily_days = [_load_daily(db, ids, d) for d in keys]
+    daily_days = [_load_daily(db, ids, d, user.id) for d in keys]
     context = build_life_assessment_context(daily_days)
-    locale = household_locale(db)
+    locale = household_locale(db, user.id)
     ai = generate_life_assessment(context, locale=locale)
     return {
         "periodStart": period_start,
@@ -532,17 +540,17 @@ def life_assessment(
 def understanding_analysis(
     days: int = Query(14, ge=1, le=30),
     end: str | None = Query(None, description="Last day of window (YYYY-MM-DD), default today"),
-    _: User = Depends(require_user),
+    user: User = Depends(require_user),
     db: Session = Depends(get_db),
 ) -> dict:
     """Forensic pattern analysis: estimation, bolus timing, stress↔glucose, logging gaps."""
     if end and (len(end) != 10):
         raise HTTPException(status_code=400, detail="end must be YYYY-MM-DD")
     period_start, period_end, keys = understanding_date_keys(end_date=end, days=days)
-    ids = household_device_ids(db)
-    daily_days = [_load_daily(db, ids, d) for d in keys]
+    ids = household_device_ids(db, user)
+    daily_days = [_load_daily(db, ids, d, user.id) for d in keys]
     signals = build_understanding_signals(db, device_ids=ids, daily_days=daily_days)
-    locale = household_locale(db)
+    locale = household_locale(db, user.id)
     # Release DB connection before long Gemini/MedGemma work (avoids pool starvation / startup locks)
     db.close()
     # Don't send full daysSlim twice in the HTTP body — Gemini gets it; client gets summaries
@@ -570,7 +578,7 @@ def weekly_report(
     end = datetime.strptime(week_start, "%Y-%m-%d") + timedelta(days=6)
     week_end = end.strftime("%Y-%m-%d")
     ids = household_device_ids(db, user)
-    days = [_load_daily(db, ids, d) for d in list_date_keys(week_start, week_end)]
+    days = [_load_daily(db, ids, d, user.id) for d in list_date_keys(week_start, week_end)]
     return build_weekly_report(week_start=week_start, week_end=week_end, days=days)
 
 
@@ -582,16 +590,14 @@ def dashboard(
     """Aggregated household view for the React web dashboard."""
     ids = household_device_ids(db, user)
     today = to_date_key(datetime.now())
-    daily = _load_daily(db, ids, today)
+    daily = _load_daily(db, ids, today, user.id)
     week_start = monday_of(today)
     end = datetime.strptime(week_start, "%Y-%m-%d") + timedelta(days=6)
     week_end = end.strftime("%Y-%m-%d")
-    days = [_load_daily(db, ids, d) for d in list_date_keys(week_start, week_end)]
+    days = [_load_daily(db, ids, d, user.id) for d in list_date_keys(week_start, week_end)]
     weekly = build_weekly_report(week_start=week_start, week_end=week_end, days=days)
 
-    recent_q = db.query(Meal)
-    if ids:
-        recent_q = recent_q.filter(Meal.device_id.in_(ids))
+    recent_q = db.query(Meal).filter(Meal.device_id.in_(ids))
     recent = recent_q.order_by(Meal.eaten_at.desc()).limit(8).all()
 
     nutrition = daily["nutrition"]["macros"]
@@ -614,14 +620,14 @@ def dashboard(
     )
     today_caffeine_mg = sum(int(c.get("caffeineMg") or 0) for c in today_caffeine)
 
-    from app.models import BodyProfile
+    from app.services.body_profile import get_profile
     from app.services.diabetes_insights import (
         device_care_payload,
         episode_context,
         meal_log_streak,
     )
 
-    profile = db.query(BodyProfile).filter(BodyProfile.id == "default").first()
+    profile = get_profile(db, user.id)
     hypo_events = list(glucose.get("hypoEvents") or [])
     hyper_events = list(glucose.get("hyperEvents") or [])
     for ev in (hypo_events + hyper_events)[:8]:

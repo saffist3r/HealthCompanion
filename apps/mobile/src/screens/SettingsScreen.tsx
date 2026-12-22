@@ -14,6 +14,7 @@ import { apiHealth, fetchBodyProfile, markDeviceCare, type DeviceCarePayload } f
 import { DEFAULT_API_BASE_URL, getApiBaseUrl, setApiBaseUrl } from '../api/config';
 import { getDeviceId } from '../api/deviceId';
 import { useAuth } from '../auth/AuthContext';
+import DeleteAccountSection from '../components/DeleteAccountSection';
 import {
   getPreBolusMinutes,
   setPreBolusMinutes,
@@ -155,6 +156,7 @@ export default function SettingsScreen() {
         >
           <Text style={t.btnTextDark}>Sign out</Text>
         </TouchableOpacity>
+        <DeleteAccountSection />
       </View>
 
       <Text style={t.section}>Device care</Text>

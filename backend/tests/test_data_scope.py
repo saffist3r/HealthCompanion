@@ -29,7 +29,7 @@ def test_household_and_owner_scopes(client, monkeypatch) -> None:
         monkeypatch.setattr(get_settings(), "data_scope", "owner")
         assert household_device_ids(db, alice) == [a_dev]
         assert household_device_ids(db, bob) == [b_dev]
-        # Jobs without a user keep the household view.
-        assert {a_dev, b_dev} <= set(household_device_ids(db))
+        # No user, no devices: jobs and share links must name the account they act for.
+        assert household_device_ids(db, None) == []
     finally:
         db.close()

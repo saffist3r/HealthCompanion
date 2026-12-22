@@ -48,6 +48,10 @@ object CarGlucoseStore {
         }
         listeners.forEach { it.onGlucoseChanged() }
         CarGlucoseAlerts.check(context, merged, unit)
+        try {
+            GlucoseWidget.refresh(context.applicationContext)
+        } catch (_: Exception) {
+        }
     }
 
     fun snapshot(context: Context): Snapshot = synchronized(lock) { load(context) }

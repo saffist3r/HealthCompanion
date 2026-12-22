@@ -18,6 +18,7 @@ from app.models import (
     SportMatch,
     StressLog,
 )
+from app.services.body_profile import profile_for_devices
 from app.services.glucose_stats import find_hypo_events
 from app.services.reports import to_date_key
 
@@ -29,8 +30,8 @@ def _mgdl(value: float, unit: str) -> float:
     return float(value)
 
 
-def _tir_bounds(db: Session) -> tuple[float, float]:
-    row = db.query(BodyProfile).filter(BodyProfile.id == "default").first()
+def _tir_bounds(db: Session, device_ids: list[str]) -> tuple[float, float]:
+    row = profile_for_devices(db, device_ids)
     low = float(row.tir_low_mgdl) if row and row.tir_low_mgdl else 70.0
     high = float(row.tir_high_mgdl) if row and row.tir_high_mgdl else 180.0
     return low, high
@@ -44,7 +45,7 @@ def _readings_between(
     q = db.query(GlucoseSample).filter(
         GlucoseSample.timestamp >= start, GlucoseSample.timestamp <= end
     )
-    if device_ids:
+    if device_ids is not None:
         q = q.filter(GlucoseSample.device_id.in_(device_ids))
     rows = q.order_by(GlucoseSample.timestamp.asc()).all()
     out: list[dict[str, Any]] = []
@@ -62,7 +63,7 @@ def post_meal_story(
     eaten_at_ms: int,
     window_hours: float = 3.0,
 ) -> dict[str, Any]:
-    low, high = _tir_bounds(db)
+    low, high = _tir_bounds(db, device_ids)
     end_ms = eaten_at_ms + int(window_hours * 3600 * 1000)
     points = _readings_between(db, device_ids, eaten_at_ms - 10 * 60 * 1000, end_ms)
     in_window = [p for p in points if p["timestamp"] >= eaten_at_ms]
@@ -156,7 +157,7 @@ def similar_meals(
     carbs = _carbs(meal)
     tokens = _item_tokens(meal)
     q = db.query(Meal).filter(Meal.id != meal.id)
-    if device_ids:
+    if device_ids is not None:
         q = q.filter(Meal.device_id.in_(device_ids))
     candidates = q.order_by(Meal.eaten_at.desc()).limit(120).all()
 
@@ -252,7 +253,7 @@ def episode_context(
         cur += timedelta(days=1)
 
     meals_q = db.query(Meal).filter(Meal.eaten_at >= start_dt, Meal.eaten_at <= end_dt)
-    if device_ids:
+    if device_ids is not None:
         meals_q = meals_q.filter(Meal.device_id.in_(device_ids))
     meals = [
         {
@@ -267,7 +268,7 @@ def episode_context(
 
     def scoped(model):
         q = db.query(model).filter(model.date.in_(list(day_keys)))
-        if device_ids and hasattr(model, "device_id"):
+        if hasattr(model, "device_id"):
             q = q.filter(model.device_id.in_(device_ids))
         return q.all()
 
@@ -305,7 +306,7 @@ def episode_context(
     pump_q = db.query(PumpLogEvent).filter(
         PumpLogEvent.timestamp >= start_dt, PumpLogEvent.timestamp <= end_dt
     )
-    if device_ids:
+    if device_ids is not None:
         pump_q = pump_q.filter(PumpLogEvent.device_id.in_(device_ids))
     pump = [
         {
@@ -323,7 +324,7 @@ def episode_context(
 def enrich_glucose_episodes(
     db: Session, device_ids: list[str], points: list[dict[str, Any]]
 ) -> dict[str, Any]:
-    low, high = _tir_bounds(db)
+    low, high = _tir_bounds(db, device_ids)
     hypos = find_hypo_events(points, threshold=low)
     hypers = _hyper_events(points, threshold=high)
     for h in hypos:
@@ -381,7 +382,7 @@ def overnight_blurb(db: Session, device_ids: list[str], date: str) -> dict[str, 
 
 def meal_log_streak(db: Session, device_ids: list[str]) -> int:
     q = db.query(Meal)
-    if device_ids:
+    if device_ids is not None:
         q = q.filter(Meal.device_id.in_(device_ids))
     meals = q.order_by(Meal.eaten_at.desc()).limit(400).all()
     days = sorted({to_date_key(m.eaten_at) for m in meals}, reverse=True)
@@ -403,7 +404,7 @@ def meal_log_streak(db: Session, device_ids: list[str]) -> int:
 def find_related_hypo(
     db: Session, device_ids: list[str], eaten_at_ms: int, lookback_min: int = 75
 ) -> dict[str, Any] | None:
-    low, _ = _tir_bounds(db)
+    low, _ = _tir_bounds(db, device_ids)
     start = eaten_at_ms - lookback_min * 60 * 1000
     points = _readings_between(db, device_ids, start, eaten_at_ms + 5 * 60 * 1000)
     hypos = find_hypo_events(points, threshold=low)

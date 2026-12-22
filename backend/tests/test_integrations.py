@@ -15,7 +15,9 @@ _KEY = os.environ["TEST_INTEGRATION_KEY"]
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+from app.core.bootstrap import bootstrap_admin  # noqa: E402
 from app.core.database import Base, SessionLocal, engine  # noqa: E402
+from app.core.deps import primary_user  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Device, GlucoseSample, Injury, InjuryPainLog, Meal, PumpLogEvent  # noqa: E402
 
@@ -41,7 +43,9 @@ class EveningBriefTest(unittest.TestCase):
         Base.metadata.create_all(bind=engine)
         db = SessionLocal()
         try:
-            db.add(Device(id="dev-1"))
+            # Integration keys read the primary account (ADMIN_EMAIL), so the data is theirs.
+            bootstrap_admin(db)
+            db.add(Device(id="dev-1", owner_user_id=primary_user(db).id))
             db.flush()
             # Overnight + a hypo episode at 10:00 UTC.
             for h, m, v in (

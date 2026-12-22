@@ -25,14 +25,16 @@ def default_morning_report_date(now: datetime | None = None) -> str:
     return to_date_key(local - timedelta(days=1))
 
 
-def send_daily_report_email(db: Session, date: str | None = None) -> dict[str, Any]:
+def send_daily_report_email(db: Session, date: str | None = None, user: Any = None) -> dict[str, Any]:
     """Build AI PDF for the day and email it to REPORT_EMAIL_TO.
+
+    The report covers ``user`` (default: the primary account, see ``primary_user``).
 
     When date is omitted (cron), uses the previous calendar day in Europe/Paris
     so the 07:00 morning mail covers a completed day, not the day that just started.
     """
     # Lazy import avoids circular import with routers.reports
-    from app.core.deps import household_device_ids
+    from app.core.deps import household_device_ids, primary_user
     from app.routers.reports import _load_daily
     from app.services.day_debriefs import archive_daily_debrief
     from app.services.report_share import get_or_create_share, share_page_url
@@ -40,14 +42,17 @@ def send_daily_report_email(db: Session, date: str | None = None) -> dict[str, A
     if not smtp_configured():
         raise RuntimeError("SMTP is not configured")
 
+    user = user or primary_user(db)
+    if user is None:
+        raise RuntimeError("No account to report on")
     settings = get_settings()
     day = date or default_morning_report_date()
-    locale = household_locale(db)
+    locale = household_locale(db, user.id)
     M = mail_strings(locale)
-    daily = _load_daily(db, household_device_ids(db), day)
-    ai, _ = archive_daily_debrief(db, daily, display_locale=locale)
+    daily = _load_daily(db, household_device_ids(db, user), day, user.id)
+    ai, _ = archive_daily_debrief(db, daily, display_locale=locale, user_id=user.id)
 
-    share = get_or_create_share(db, date=day)
+    share = get_or_create_share(db, date=day, user_id=user.id)
     share_url = share_page_url(share.token)
     pdf = build_daily_pdf(daily=daily, ai=ai, share_url=share_url, locale=locale)
 

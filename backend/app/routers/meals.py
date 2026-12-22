@@ -157,12 +157,12 @@ def serialize_meal(
     story = None
     similar = []
     if db is not None and include_story:
-        ids = device_ids if device_ids is not None else household_device_ids(db)
+        ids = device_ids if device_ids is not None else [meal.device_id]
         story = post_meal_story(
             db, device_ids=ids, eaten_at_ms=int(meal.eaten_at.timestamp() * 1000)
         )
     if db is not None and include_similar:
-        ids = device_ids if device_ids is not None else household_device_ids(db)
+        ids = device_ids if device_ids is not None else [meal.device_id]
         similar = similar_meals(db, device_ids=ids, meal=meal)
     photos = _serialize_photos(meal)
     primary = meal.photo_path or (photos[0].path if photos else None)
@@ -322,7 +322,7 @@ def list_meals(
 ) -> dict:
     ids = household_device_ids(db, user)
     q = db.query(Meal)
-    if ids:
+    if ids is not None:
         q = q.filter(Meal.device_id.in_(ids))
     if date:
         start = datetime.strptime(date, "%Y-%m-%d")
@@ -340,7 +340,7 @@ def get_meal(
 ) -> dict:
     ids = household_device_ids(db, user)
     q = db.query(Meal).filter(Meal.id == meal_id)
-    if ids:
+    if ids is not None:
         q = q.filter(Meal.device_id.in_(ids))
     meal = q.first()
     if not meal:
@@ -360,7 +360,7 @@ def meal_glucose_story(
 ) -> dict:
     ids = household_device_ids(db, user)
     q = db.query(Meal).filter(Meal.id == meal_id)
-    if ids:
+    if ids is not None:
         q = q.filter(Meal.device_id.in_(ids))
     meal = q.first()
     if not meal:
@@ -381,7 +381,7 @@ def update_meal(
 ) -> MealOut:
     ids = household_device_ids(db, user)
     q = db.query(Meal).filter(Meal.id == meal_id)
-    if ids:
+    if ids is not None:
         q = q.filter(Meal.device_id.in_(ids))
     meal = q.first()
     if not meal:
@@ -453,7 +453,7 @@ def delete_meal(
 ) -> dict:
     ids = household_device_ids(db, user)
     q = db.query(Meal).filter(Meal.id == meal_id)
-    if ids:
+    if ids is not None:
         q = q.filter(Meal.device_id.in_(ids))
     meal = q.first()
     if not meal:

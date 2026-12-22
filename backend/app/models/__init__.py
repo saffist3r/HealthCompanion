@@ -271,11 +271,14 @@ class InjuryPainLog(Base):
 
 
 class BodyProfile(Base):
-    """Household body metrics for calorie targets (singleton row id=default)."""
+    """One user's body metrics, glucose targets and device care dates (one row per user)."""
 
     __tablename__ = "body_profile"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default="default")
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    owner_user_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id"), nullable=True, unique=True, index=True
+    )
     height_cm: Mapped[float] = mapped_column(Float, default=178.0)
     sex: Mapped[str] = mapped_column(String(16), default="male")
     age_years: Mapped[int] = mapped_column(Integer, default=30)
@@ -297,9 +300,12 @@ class BodyProfile(Base):
 
 class WeightEntry(Base):
     __tablename__ = "weight_entries"
-    __table_args__ = (UniqueConstraint("date", name="uq_weight_date"),)
+    __table_args__ = (UniqueConstraint("owner_user_id", "date", name="uq_weight_owner_date"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    owner_user_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id"), nullable=True, index=True
+    )
     date: Mapped[str] = mapped_column(String(10), index=True)
     weight_kg: Mapped[float] = mapped_column(Float)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -310,7 +316,7 @@ class ReportShare(Base):
     """Opaque token granting public read access to a daily report PDF."""
 
     __tablename__ = "report_shares"
-    __table_args__ = (UniqueConstraint("date", name="uq_report_share_date"),)
+    __table_args__ = (UniqueConstraint("created_by_user_id", "date", name="uq_report_share_owner_date"),)
 
     token: Mapped[str] = mapped_column(String(48), primary_key=True)
     date: Mapped[str] = mapped_column(String(10), index=True)
@@ -358,9 +364,12 @@ class DayDebrief(Base):
     """Archived daily AI debrief + structured agent briefing (RAG-ready)."""
 
     __tablename__ = "day_debriefs"
-    __table_args__ = (UniqueConstraint("date", name="uq_day_debrief_date"),)
+    __table_args__ = (UniqueConstraint("owner_user_id", "date", name="uq_day_debrief_owner_date"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    owner_user_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id"), nullable=True, index=True
+    )
     date: Mapped[str] = mapped_column(String(10), index=True)
     headline: Mapped[str] = mapped_column(String(512), default="")
     summary: Mapped[str] = mapped_column(Text, default="")

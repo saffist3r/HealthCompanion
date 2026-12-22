@@ -1,3 +1,6 @@
+import java.util.Properties
+
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -8,12 +11,26 @@ android {
     namespace = "com.saffist3r.healthcompanion.watch"
     compileSdk = 35
 
+    // Must match the phone app's signing key or the watch and phone cannot talk. The phone from
+    // Google Play is signed with the owner's app signing key, kept outside the repo; without it
+    // (another machine) this falls back to the shared debug key.
+    val hcKeys = Properties().apply {
+        val f = File(System.getProperty("user.home"), ".android-keys/healthcompanion/keys.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+    }
     signingConfigs {
         create("healthcompanion") {
-            storeFile = file("${rootProject.projectDir}/../../mobile/android/app/debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+            if (hcKeys.getProperty("appStoreFile") != null) {
+                storeFile = file(hcKeys.getProperty("appStoreFile"))
+                storePassword = hcKeys.getProperty("appStorePassword")
+                keyAlias = hcKeys.getProperty("appKeyAlias")
+                keyPassword = hcKeys.getProperty("appStorePassword")
+            } else {
+                storeFile = file("${rootProject.projectDir}/../../mobile/android/app/debug.keystore")
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
         }
     }
 

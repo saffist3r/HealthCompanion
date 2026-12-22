@@ -55,9 +55,11 @@ def get_or_create_share(
     db: Session,
     *,
     date: str,
-    user_id: str | None = None,
+    user_id: str,
 ) -> ReportShare:
-    existing = db.query(ReportShare).filter(ReportShare.date == date).first()
+    existing = (
+        db.query(ReportShare).filter(ReportShare.created_by_user_id == user_id, ReportShare.date == date).first()
+    )
     now = _utcnow()
     ttl_days = max(1, int(get_settings().report_share_ttl_days or 30))
 
@@ -70,7 +72,6 @@ def get_or_create_share(
         existing.token = secrets.token_urlsafe(24)
         existing.expires_at = now + timedelta(days=ttl_days)
         existing.created_at = now
-        existing.created_by_user_id = user_id
         db.commit()
         db.refresh(existing)
         return existing

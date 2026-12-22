@@ -1,5 +1,5 @@
 import { FormEvent, useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { getApiBase, isLoggedIn, login, setApiBase } from '../api';
 import { useLocale } from '../i18n';
 
@@ -74,6 +74,9 @@ export default function LoginPage() {
         </button>
         <p className="login-hint">{t('login.hint')}</p>
       </form>
+      <footer className="login-footer">
+        <Link to="/privacy">{t('login.privacy')}</Link>
+      </footer>
     </div>
   );
 }

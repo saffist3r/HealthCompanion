@@ -9,7 +9,8 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.models import BodyProfile, GlucoseSample, LiveShare, Meal, PumpLogEvent
+from app.services.body_profile import profile_for_devices
+from app.models import GlucoseSample, LiveShare, Meal, PumpLogEvent
 from app.services import glucose_trend
 from app.services.glucose_stats import to_mg_dl
 from app.services.reports import paris_date_key, paris_day_bounds
@@ -30,7 +31,7 @@ def _ms(dt: datetime) -> int:
 
 
 def _scoped(query, column, device_ids: list[str]):
-    return query.filter(column.in_(device_ids)) if device_ids else query
+    return query.filter(column.in_(device_ids))
 
 
 def _carbs(meal: Meal) -> float:
@@ -40,8 +41,8 @@ def _carbs(meal: Meal) -> float:
         return 0.0
 
 
-def _targets(db: Session) -> tuple[float, float]:
-    profile = db.get(BodyProfile, "default")
+def _targets(db: Session, device_ids: list[str]) -> tuple[float, float]:
+    profile = profile_for_devices(db, device_ids)
     low = float(profile.tir_low_mgdl) if profile and profile.tir_low_mgdl else 70.0
     high = float(profile.tir_high_mgdl) if profile and profile.tir_high_mgdl else 180.0
     return low, high
@@ -50,7 +51,7 @@ def _targets(db: Session) -> tuple[float, float]:
 def build_live_view(db: Session, device_ids: list[str], now: datetime | None = None) -> dict[str, Any]:
     now = now or _utcnow()
     now_ms = _ms(now)
-    low, high = _targets(db)
+    low, high = _targets(db, device_ids)
 
     since = now - timedelta(hours=CHART_HOURS)
     rows = (
