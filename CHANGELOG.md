@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.15.2] - 2026-12-22
+
+### Changed
+
+- Glucose widget redesigned for Android Auto's widget panel next to Waze or Maps: large coloured reading and arrow, status and age, next event (low/high in ~N min, or the 30-minute forecast), and the 3-hour curve with the target band along the bottom
+- Car screen title reads "Health Companion"
+- Android versionCode 75 (internal testing only: Play requires an organization account for apps declared as disease management)
+
 ## [1.15.1] - 2026-12-22
 
 ### Changed

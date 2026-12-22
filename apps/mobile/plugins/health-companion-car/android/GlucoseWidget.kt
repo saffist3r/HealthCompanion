@@ -2,6 +2,7 @@ package com.saffist3r.healthcompanion.car
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
+import android.graphics.Bitmap
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
@@ -44,6 +45,8 @@ class GlucoseWidget : AppWidgetProvider() {
                 views.setTextColor(id("hc_widget_value"), MUTED)
                 views.setTextViewText(id("hc_widget_arrow"), "")
                 views.setTextViewText(id("hc_widget_meta"), if (fr) "En attente de CamAPS" else "Waiting for CamAPS")
+                views.setTextViewText(id("hc_widget_next"), "")
+                views.setImageViewBitmap(id("hc_widget_chart"), Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888))
             } else {
                 val color = CarGlucoseArt.zoneColor(model.zone)
                 views.setTextViewText(id("hc_widget_value"), CarGlucoseText.value(current.mgDl, unit))
@@ -54,12 +57,14 @@ class GlucoseWidget : AppWidgetProvider() {
                 val meta = if (insight.isStale) {
                     (if (fr) "Signal perdu · " else "Signal lost · ") + CarGlucoseText.ago(insight.ageMs)
                 } else {
-                    CarGlucoseText.unitLabel(unit) + " · " + CarGlucoseText.ago(insight.ageMs)
+                    listOf(CarGlucoseText.zoneWord(model.zone), CarGlucoseText.ago(insight.ageMs)).filter { it.isNotEmpty() }.joinToString(" · ")
                 }
                 views.setTextViewText(id("hc_widget_meta"), meta)
+                views.setTextViewText(id("hc_widget_next"), if (insight.isStale) "" else nextLine(insight, unit, fr))
+                views.setImageViewBitmap(id("hc_widget_chart"), CarGlucoseArt.spark(model.snapshot.history, insight, now, color))
             }
             // Smaller number for mmol/L ("12.4") so it fits the same cell.
-            val size = if (CarGlucoseText.isMmol(unit)) 40f else 46f
+            val size = if (CarGlucoseText.isMmol(unit)) 42f else 48f
             views.setTextViewTextSize(id("hc_widget_value"), TypedValue.COMPLEX_UNIT_SP, size)
 
             context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { launch ->
@@ -69,6 +74,15 @@ class GlucoseWidget : AppWidgetProvider() {
                 views.setOnClickPendingIntent(id("hc_widget_root"), pending)
             }
             manager.updateAppWidget(ids, views)
+        }
+
+        /** "Low in ~12 min", "High in ~8 min", or "→ 209 in 30 min". */
+        private fun nextLine(insight: GlucoseInsight, unit: String, fr: Boolean): String {
+            insight.minutesToLow?.let { return if (fr) "Hypo dans ~$it min" else "Low in ~$it min" }
+            insight.minutesToHigh?.let { return if (fr) "Haut dans ~$it min" else "High in ~$it min" }
+            val forecast = insight.prediction.lastOrNull() ?: return ""
+            val v = CarGlucoseText.value(forecast.mgDl, unit)
+            return if (fr) "→ $v dans 30 min" else "→ $v in 30 min"
         }
     }
 }

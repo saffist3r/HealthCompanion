@@ -57,7 +57,7 @@ class GlucoseCarScreen(carContext: CarContext) : Screen(carContext), DefaultLife
             pane.setImage(CarIcon.Builder(IconCompat.createWithBitmap(model.art())).build())
         }
         return PaneTemplate.Builder(pane.build())
-            .setTitle("HealthCompanion")
+            .setTitle("Health Companion")
             .build()
     }
 

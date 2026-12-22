@@ -238,5 +238,50 @@ object CarGlucoseArt {
         c.drawCircle(x(last.timestamp), y(last.mgDl), 11f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent })
     }
 
+    /**
+     * Wide, label-free 3-hour curve for the widget: target band, thick line coloured by zone,
+     * dashed 30-minute forecast and a dot on the latest reading. Fills the card's bottom edge.
+     */
+    fun spark(history: List<GlucoseSample>, insight: GlucoseInsight, now: Long, accent: Int, w: Int = 720, h: Int = 220): Bitmap {
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val start = now - 3L * 60 * 60 * 1000
+        val end = now + 30L * 60 * 1000
+        val samples = GlucoseTrendEngine.sanitize(history).filter { it.timestamp >= start }
+        val all = samples + insight.prediction
+        val minV = minOf(60.0, all.minOfOrNull { it.mgDl } ?: 60.0) - 8
+        val maxV = maxOf(200.0, all.maxOfOrNull { it.mgDl } ?: 200.0) + 8
+        val pad = 14f
+        fun x(t: Long) = (t - start).toFloat() / (end - start) * w
+        fun y(v: Double) = (h - pad - (v - minV) / (maxV - minV) * (h - 2 * pad)).toFloat()
+
+        c.drawRect(0f, y(CarGlucoseAlerts.HIGH_MG_DL), w.toFloat(), y(CarGlucoseAlerts.LOW_MG_DL), Paint().apply { color = withAlpha(MINT, 34) })
+        if (samples.size < 2) return bmp
+        val line = Path()
+        samples.forEachIndexed { i, s -> if (i == 0) line.moveTo(x(s.timestamp), y(s.mgDl)) else line.lineTo(x(s.timestamp), y(s.mgDl)) }
+        val fill = Path(line).apply {
+            lineTo(x(samples.last().timestamp), h.toFloat())
+            lineTo(x(samples.first().timestamp), h.toFloat())
+            close()
+        }
+        c.drawPath(fill, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(0f, 0f, 0f, h.toFloat(), withAlpha(accent, 70), withAlpha(accent, 0), Shader.TileMode.CLAMP)
+        })
+        c.drawPath(line, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = accent; style = Paint.Style.STROKE; strokeWidth = 9f; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND
+        })
+        val last = samples.last()
+        if (insight.prediction.isNotEmpty() && !insight.isStale) {
+            val path = Path().apply { moveTo(x(last.timestamp), y(last.mgDl)) }
+            insight.prediction.forEach { path.lineTo(x(it.timestamp), y(it.mgDl)) }
+            c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = withAlpha(accent, 190); style = Paint.Style.STROKE; strokeWidth = 6f
+                strokeCap = Paint.Cap.ROUND; pathEffect = DashPathEffect(floatArrayOf(14f, 12f), 0f)
+            })
+        }
+        c.drawCircle(x(last.timestamp), y(last.mgDl), 13f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent })
+        return bmp
+    }
+
     private fun withAlpha(color: Int, alpha: Int) = Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
 }

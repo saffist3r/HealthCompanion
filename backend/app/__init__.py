@@ -1,4 +1,4 @@
 """Health Companion FastAPI package."""
 
 # Kept in sync with the repo-root VERSION file by scripts/sync-version.mjs
-__version__ = "1.15.1"
+__version__ = "1.15.2"
