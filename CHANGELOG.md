@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-12-22
+
+### Added
+
+- **Privacy policy** at `/privacy` (French and English), public, linked from the login page and from Google Play
+- **Delete account**: phone app (Me → Connection and account) and `DELETE /api/auth/me` with the password; removes the account and all its data, photos included
+- **Glucose widget** on the phone home screen: reading, trend arrow and age, coloured by zone. Also shows in Android Auto's new widget panel
+- `scripts/seed_demo.py` fills a `demo…` account with fake data for store reviewers
+- Phone app on Google Play (internal testing), signed with the project's own app signing key; release watch builds use the same key
+
+### Changed
+
+- Data is now per account (`DATA_SCOPE=owner` by default): weight, body profile and debriefs belong to an account (migration 0006), share links show only their creator's data, and server jobs act for the admin account
+- Android versionCode 73
+
 ## [1.14.0] - 2026-12-14
 
 ### Added
