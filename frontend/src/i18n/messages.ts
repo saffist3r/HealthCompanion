@@ -66,6 +66,7 @@ export const en = {
   'login.password': 'Password',
   'login.submit': 'Sign in',
   'login.failed': 'Sign in failed',
+  'login.privacy': 'Privacy',
   'login.hint':
     'Ask the household admin for an account. Doctor and family share the same glucose, meals, and activity data after signing in.',
 
@@ -823,6 +824,7 @@ export const fr: Record<MessageKey, string> = {
   'login.password': 'Mot de passe',
   'login.submit': 'Se connecter',
   'login.failed': 'Échec de la connexion',
+  'login.privacy': 'Confidentialité',
   'login.hint':
     'Demandez un compte à l’admin du foyer. Médecin et famille partagent glycémie, repas et activité après connexion.',
 

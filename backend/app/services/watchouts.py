@@ -15,7 +15,8 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
-from app.models import ActivityDay, BodyProfile, GlucoseSample, Meal, PumpLogEvent, SportMatch
+from app.services.body_profile import profile_for_devices
+from app.models import ActivityDay, GlucoseSample, Meal, PumpLogEvent, SportMatch
 from app.services import episode_causes as ec
 from app.services.glucose_stats import find_hypo_events, to_mg_dl
 from app.services.pattern_finder import find_patterns
@@ -67,7 +68,7 @@ def _ms(dt: datetime) -> int:
 
 
 def _scoped(query, column, device_ids: list[str]):
-    return query.filter(column.in_(device_ids)) if device_ids else query
+    return query.filter(column.in_(device_ids))
 
 
 def _carbs(meal: Meal) -> float:
@@ -93,7 +94,7 @@ def build_watchouts(db: Session, device_ids: list[str], now: datetime | None = N
     now_ms = _ms(now)
     local = now.astimezone(PARIS)
     today = local.strftime("%Y-%m-%d")
-    profile = db.get(BodyProfile, "default")
+    profile = profile_for_devices(db, device_ids)
     lang = "fr" if profile and (profile.locale or "").startswith("fr") else "en"
     t = TEXT[lang]
     patterns = _patterns(db, device_ids, now)

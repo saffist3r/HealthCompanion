@@ -8,7 +8,8 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.models import ActivityDay, BodyProfile, Injury, InjuryPainLog, SportMatch, WorkoutPlan
+from app.services.body_profile import profile_for_devices
+from app.models import ActivityDay, Injury, InjuryPainLog, SportMatch, WorkoutPlan
 from app.services.injuries import body_area_label
 from app.services.reports import to_date_key
 
@@ -128,7 +129,7 @@ def build_workout_context(
                         }
                     )
 
-    profile = db.query(BodyProfile).filter(BodyProfile.id == "default").first()
+    profile = profile_for_devices(db, device_ids)
     activity_level = profile.activity if profile else "light"
 
     summary_bits: list[str] = []

@@ -95,7 +95,7 @@ def padel_days(db: Session, device_ids: list[str]) -> dict[str, dict[str, float]
         lambda: {"minutes": 0.0, "kcal": 0.0, "hrMin": 0.0, "hrSum": 0.0, "maxHr": 0.0}
     )
     q = db.query(ActivityDay)
-    if device_ids:
+    if device_ids is not None:
         q = q.filter(ActivityDay.device_id.in_(device_ids))
     best_rows: dict[str, ActivityDay] = {}
     for row in q.all():
@@ -123,7 +123,7 @@ def padel_days(db: Session, device_ids: list[str]) -> dict[str, dict[str, float]
 
     manual: dict[str, float] = defaultdict(float)
     mq = db.query(SportMatch).filter(SportMatch.sport.ilike("padel"))
-    if device_ids:
+    if device_ids is not None:
         mq = mq.filter(SportMatch.device_id.in_(device_ids))
     for m in mq.all():
         manual[m.date] += _minutes(m.duration_min)

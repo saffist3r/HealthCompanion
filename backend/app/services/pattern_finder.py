@@ -16,7 +16,8 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
-from app.models import ActivityDay, BodyProfile, GlucoseSample, Meal, PumpLogEvent, SportMatch, StressLog
+from app.services.body_profile import profile_for_devices
+from app.models import ActivityDay, GlucoseSample, Meal, PumpLogEvent, SportMatch, StressLog
 from app.services import episode_causes as ec
 from app.services.glucose_stats import find_hypo_events, to_mg_dl
 
@@ -47,7 +48,7 @@ def _day(ms: int) -> str:
 
 
 def _scoped(query, column, device_ids: list[str]):
-    return query.filter(column.in_(device_ids)) if device_ids else query
+    return query.filter(column.in_(device_ids))
 
 
 def _pattern(code: str, strength: float, **params: Any) -> dict[str, Any]:
@@ -79,7 +80,7 @@ def find_patterns(db: Session, device_ids: list[str], now: datetime | None = Non
     if len(points) < 200:
         return {"lookbackDays": days, "daysWithData": len({_day(p["timestamp"]) for p in points}), "patterns": []}
 
-    profile = db.get(BodyProfile, "default")
+    profile = profile_for_devices(db, device_ids)
     low = float(profile.tir_low_mgdl) if profile and profile.tir_low_mgdl else 70.0
     high = float(profile.tir_high_mgdl) if profile and profile.tir_high_mgdl else 180.0
 

@@ -54,8 +54,8 @@ def _user_from_token(db: Session, token: str | None) -> User | None:
     return user
 
 
-def _load_chat_context(db: Session) -> dict[str, Any]:
-    return build_live_chat_context(db, household_device_ids(db))
+def _load_chat_context(db: Session, user: User) -> dict[str, Any]:
+    return build_live_chat_context(db, household_device_ids(db, user), user.id)
 
 
 async def _ws_send(ws: WebSocket, payload: dict[str, Any]) -> None:
@@ -102,7 +102,7 @@ async def reb3i_live_ws(websocket: WebSocket) -> None:
             await _ws_send(websocket, {"type": "error", "message": "Unauthorized"})
             await websocket.close(code=4401)
             return
-        context = _load_chat_context(db)
+        context = _load_chat_context(db, user)
     except Exception as exc:  # noqa: BLE001
         logger.exception("Reb3i live context failed")
         await _ws_send(websocket, {"type": "error", "message": f"Context failed: {exc}"})

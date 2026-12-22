@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.deps import household_device_ids
+from app.core.deps import household_device_ids, primary_user
 from app.routers.reports import _load_daily
 
 router = APIRouter(prefix="/integrations", tags=["integrations"])
@@ -158,9 +158,12 @@ def evening_brief(
         yesterday = (datetime.strptime(today, "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="date must be YYYY-MM-DD") from exc
-    ids = household_device_ids(db)
-    today_daily = _load_daily(db, ids, today)
-    yesterday_daily = _load_daily(db, ids, yesterday)
+    # Integration keys belong to the server owner: they read the primary account only.
+    owner = primary_user(db)
+    ids = household_device_ids(db, owner)
+    owner_id = owner.id if owner else None
+    today_daily = _load_daily(db, ids, today, owner_id)
+    yesterday_daily = _load_daily(db, ids, yesterday, owner_id)
     return {
         "today": today,
         "glucoseTargets": _pick(today_daily.get("glucoseTargets"), ("tirLowMgDl", "tirHighMgDl", "tirGoalPct")),

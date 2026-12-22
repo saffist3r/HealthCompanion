@@ -49,6 +49,15 @@ function copySources(projectRoot) {
     path.join(xmlDir, 'automotive_app_desc.xml'),
     '<?xml version="1.0" encoding="utf-8"?>\n<automotiveApp>\n  <uses name="template" />\n</automotiveApp>\n'
   );
+
+  // Home-screen widget (also shown in Android Auto's widget panel).
+  const resDir = path.join(projectRoot, 'android', 'app', 'src', 'main', 'res');
+  for (const sub of ['layout', 'drawable', 'xml']) {
+    const from = path.join(SRC_DIR, 'res', sub);
+    if (!fs.existsSync(from)) continue;
+    fs.mkdirSync(path.join(resDir, sub), { recursive: true });
+    for (const file of fs.readdirSync(from)) fs.copyFileSync(path.join(from, file), path.join(resDir, sub, file));
+  }
 }
 
 function addToManifest(manifest) {
@@ -63,6 +72,14 @@ function addToManifest(manifest) {
           category: [{ $: { 'android:name': 'androidx.car.app.category.IOT' } }],
         },
       ],
+    });
+  }
+  app.receiver = app.receiver || [];
+  if (!app.receiver.some((r) => r.$['android:name'] === `${PACKAGE}.GlucoseWidget`)) {
+    app.receiver.push({
+      $: { 'android:name': `${PACKAGE}.GlucoseWidget`, 'android:exported': 'false', 'android:label': 'Glycémie' },
+      'intent-filter': [{ action: [{ $: { 'android:name': 'android.appwidget.action.APPWIDGET_UPDATE' } }] }],
+      'meta-data': [{ $: { 'android:name': 'android.appwidget.provider', 'android:resource': '@xml/hc_glucose_widget_info' } }],
     });
   }
   app['meta-data'] = app['meta-data'] || [];

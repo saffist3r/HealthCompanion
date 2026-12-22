@@ -58,9 +58,25 @@ def require_device_id(
     return device_id
 
 
-def ensure_device(db: Session, device_id: str, owner_user_id: str | None = None) -> Device:
+def ensure_device(
+    db: Session, device_id: str, owner_user_id: str | None = None, *, for_write: bool = True
+) -> Device:
+    """Get or register ``device_id``; an unowned device is claimed by ``owner_user_id``.
+
+    With DATA_SCOPE=owner, writing through a device that belongs to another account is
+    refused (403) so one account can never add rows to another account's data. Sign-in
+    (``for_write=False``) on such a device is allowed and leaves its owner unchanged.
+    """
     device = db.get(Device, device_id)
     if device:
+        if (
+            for_write
+            and owner_user_id
+            and device.owner_user_id
+            and device.owner_user_id != owner_user_id
+            and get_settings().data_scope != "household"
+        ):
+            raise HTTPException(status_code=403, detail="This device is registered to another account")
         if owner_user_id and not device.owner_user_id:
             device.owner_user_id = owner_user_id
             db.commit()
@@ -73,14 +89,34 @@ def ensure_device(db: Session, device_id: str, owner_user_id: str | None = None)
     return device
 
 
-def household_device_ids(db: Session, user: User | None = None) -> list[str]:
+def household_device_ids(db: Session, user: User | None) -> list[str]:
     """Device ids whose data ``user`` may read.
 
-    DATA_SCOPE=household (default): every authenticated user shares all device data.
-    DATA_SCOPE=owner: a user only sees devices registered to them. Calls without a
-    user (cron jobs, public share links) keep the household view.
+    DATA_SCOPE=owner (default): only the devices registered to ``user``; no user, no devices.
+    DATA_SCOPE=household: every device, for any caller.
+
+    Always filter with ``column.in_(ids)``: an empty list must match nothing.
     """
-    query = db.query(Device.id)
-    if user is not None and get_settings().data_scope == "owner":
-        query = query.filter(Device.owner_user_id == user.id)
-    return [row[0] for row in query.all()]
+    if get_settings().data_scope == "household":
+        return [row[0] for row in db.query(Device.id).all()]
+    if user is None:
+        return []
+    return [row[0] for row in db.query(Device.id).filter(Device.owner_user_id == user.id).all()]
+
+
+def primary_user(db: Session) -> User | None:
+    """The account that server-side jobs and integration keys act for.
+
+    ADMIN_EMAIL when it exists, else the first admin, else the first user.
+    """
+    email = (get_settings().admin_email or "").strip().lower()
+    if email:
+        user = db.query(User).filter(User.email == email, User.active.is_(True)).first()
+        if user:
+            return user
+    return (
+        db.query(User)
+        .filter(User.active.is_(True))
+        .order_by((User.role != "admin"), User.created_at.asc(), User.id.asc())
+        .first()
+    )

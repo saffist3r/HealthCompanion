@@ -13,7 +13,7 @@ import sys
 
 from app.core.bootstrap import init_db
 from app.core.database import SessionLocal
-from app.core.deps import household_device_ids
+from app.core.deps import household_device_ids, primary_user
 from app.routers.reports import _load_daily
 from app.services.day_debriefs import list_day_debriefs, refresh_debrief_facts
 
@@ -34,12 +34,16 @@ def main(argv: list[str] | None = None) -> int:
     init_db()
     db = SessionLocal()
     try:
-        rows = list_day_debriefs(db, limit=limit)
-        ids = household_device_ids(db)
+        user = primary_user(db)
+        if user is None:
+            logger.info("No account yet: nothing to re-archive")
+            return 0
+        rows = list_day_debriefs(db, user_id=user.id, limit=limit)
+        ids = household_device_ids(db, user)
         updated = 0
         for row in rows:
-            daily = _load_daily(db, ids, row.date)
-            refreshed = refresh_debrief_facts(db, daily)
+            daily = _load_daily(db, ids, row.date, user.id)
+            refreshed = refresh_debrief_facts(db, daily, user_id=user.id)
             if not refreshed:
                 logger.warning("No debrief row for %s — skipped", row.date)
                 continue

@@ -62,6 +62,7 @@ def upsert_day_debrief(
     daily: dict[str, Any],
     ai: dict[str, Any],
     *,
+    user_id: str,
     locale: str | None = None,
 ) -> DayDebrief:
     """Create or refresh the archived debrief for daily['date'].
@@ -83,9 +84,9 @@ def upsert_day_debrief(
     summary = str(ai.get("summary") or "").strip()
     source = str(ai.get("source") or "fallback").strip() or "fallback"
 
-    row = db.query(DayDebrief).filter(DayDebrief.date == day).first()
+    row = get_day_debrief(db, day, user_id=user_id)
     if row is None:
-        row = DayDebrief(id=str(uuid.uuid4()), date=day)
+        row = DayDebrief(id=str(uuid.uuid4()), owner_user_id=user_id, date=day)
         db.add(row)
 
     row.headline = headline[:512]
@@ -107,6 +108,7 @@ def archive_daily_debrief(
     db: Session,
     daily: dict[str, Any],
     *,
+    user_id: str,
     display_locale: str | None = "en",
     display_ai: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], DayDebrief]:
@@ -122,12 +124,12 @@ def archive_daily_debrief(
 
     ai_display = display_ai or generate_daily_ai_insights(daily, locale=loc)
     if loc == "en":
-        row = upsert_day_debrief(db, daily, ai_display, locale="en")
+        row = upsert_day_debrief(db, daily, ai_display, locale="en", user_id=user_id)
         return ai_display, row
 
     # French (or other) for the deliverable; English for the archive.
     ai_en = generate_daily_ai_insights(daily, locale="en")
-    row = upsert_day_debrief(db, daily, ai_en, locale="en")
+    row = upsert_day_debrief(db, daily, ai_en, locale="en", user_id=user_id)
     try:
         facts_obj = json.loads(row.facts_json or "{}")
     except json.JSONDecodeError:
@@ -146,12 +148,12 @@ def archive_daily_debrief(
     return ai_display, row
 
 
-def refresh_debrief_facts(db: Session, daily: dict[str, Any]) -> DayDebrief | None:
+def refresh_debrief_facts(db: Session, daily: dict[str, Any], *, user_id: str) -> DayDebrief | None:
     """Refresh structured facts on an existing debrief without regenerating AI narrative."""
     day = str(daily.get("date") or "").strip()
     if not day or len(day) != 10:
         return None
-    row = db.query(DayDebrief).filter(DayDebrief.date == day).first()
+    row = get_day_debrief(db, day, user_id=user_id)
     if row is None:
         return None
     facts = compact_report(daily)
@@ -168,14 +170,19 @@ def refresh_debrief_facts(db: Session, daily: dict[str, Any]) -> DayDebrief | No
     return row
 
 
-def list_day_debriefs(db: Session, *, limit: int = 30) -> list[DayDebrief]:
+def list_day_debriefs(db: Session, *, user_id: str | None, limit: int = 30) -> list[DayDebrief]:
+    if not user_id:
+        return []
     return (
         db.query(DayDebrief)
+        .filter(DayDebrief.owner_user_id == user_id)
         .order_by(DayDebrief.date.desc())
         .limit(max(1, min(limit, 200)))
         .all()
     )
 
 
-def get_day_debrief(db: Session, date: str) -> DayDebrief | None:
-    return db.query(DayDebrief).filter(DayDebrief.date == date).first()
+def get_day_debrief(db: Session, date: str, *, user_id: str | None) -> DayDebrief | None:
+    if not user_id:
+        return None
+    return db.query(DayDebrief).filter(DayDebrief.owner_user_id == user_id, DayDebrief.date == date).first()

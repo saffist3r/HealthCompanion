@@ -55,7 +55,7 @@ def build_understanding_signals(
     totals = weekly.get("totals") or {}
 
     # One CGM pull for the whole window — avoids N queries per meal/stress/chart
-    low, high = _tir_bounds(db)
+    low, high = _tir_bounds(db, device_ids)
     start_dt = datetime.strptime(period_start, "%Y-%m-%d").replace(tzinfo=timezone.utc) - timedelta(
         hours=1
     )
@@ -629,7 +629,7 @@ def _meal_glucose_digest(
     start_dt = datetime.strptime(period_start, "%Y-%m-%d").replace(tzinfo=timezone.utc)
     end_dt = datetime.strptime(period_end, "%Y-%m-%d").replace(tzinfo=timezone.utc) + timedelta(days=1)
     q = db.query(Meal).filter(Meal.eaten_at >= start_dt, Meal.eaten_at < end_dt)
-    if device_ids:
+    if device_ids is not None:
         q = q.filter(Meal.device_id.in_(device_ids))
     meals = q.order_by(Meal.eaten_at.desc()).limit(48).all()
     meals = list(reversed(meals))
@@ -720,7 +720,7 @@ def _bolus_timing_digest(
         PumpLogEvent.timestamp >= start_dt,
         PumpLogEvent.timestamp <= end_dt,
     )
-    if device_ids:
+    if device_ids is not None:
         q = q.filter(PumpLogEvent.device_id.in_(device_ids))
     boluses = [
         {
@@ -824,7 +824,7 @@ def _stress_glucose_digest(
     _ = (period_start, period_end, device_ids)
 
     q = db.query(StressLog).filter(StressLog.date.in_(day_keys))
-    if device_ids and hasattr(StressLog, "device_id"):
+    if device_ids is not None:
         q = q.filter(StressLog.device_id.in_(device_ids))
     stress_rows = q.all()
 

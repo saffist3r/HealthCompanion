@@ -14,6 +14,7 @@ import ReportsPage from './pages/ReportsPage';
 import ShareReportPage from './pages/ShareReportPage';
 import SportsPage from './pages/SportsPage';
 import PadelPage from './pages/PadelPage';
+import PrivacyPage from './pages/PrivacyPage';
 import InjuriesPage from './pages/InjuriesPage';
 import MentalPage from './pages/MentalPage';
 import MorningPage from './pages/MorningPage';
@@ -177,6 +178,7 @@ export default function App() {
       <Route path="/share/:token" element={<ShareReportPage />} />
       <Route path="/care/:token" element={<CareSharePage />} />
       <Route path="/live/:token" element={<LivePage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
       <Route
         path="/*"
         element={

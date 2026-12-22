@@ -16,7 +16,6 @@ from app.core.config import get_settings
 from app.core.database import SessionLocal, engine
 from app.models import User
 from app.services.auth_tokens import hash_password
-from app.services.body_profile import ensure_body_defaults
 
 ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"
 # Arbitrary constant identifying the startup advisory lock.
@@ -96,8 +95,3 @@ def init_db() -> None:
     with engine.connect() as conn, _startup_lock(conn):
         run_migrations(conn)
         bootstrap_admin()
-        session = SessionLocal()
-        try:
-            ensure_body_defaults(session)
-        finally:
-            session.close()

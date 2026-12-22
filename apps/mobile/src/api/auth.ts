@@ -52,6 +52,24 @@ export async function getLastEmail(): Promise<string> {
   return (await AsyncStorage.getItem(LAST_EMAIL_KEY)) || '';
 }
 
+/** One-shot message shown on the login screen (e.g. after deleting the account). */
+let loginNotice: string | null = null;
+
+export function setLoginNotice(message: string | null): void {
+  loginNotice = message;
+}
+
+export function takeLoginNotice(): string | null {
+  const m = loginNotice;
+  loginNotice = null;
+  return m;
+}
+
+/** Forget the remembered email so a deleted account is not prefilled on the login screen. */
+export async function forgetLastEmail(): Promise<void> {
+  await AsyncStorage.multiRemove([LAST_EMAIL_KEY, REFRESHED_AT_KEY]);
+}
+
 export async function clearAuthSession(): Promise<void> {
   await AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY]);
   notifyAuth();

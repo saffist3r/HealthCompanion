@@ -39,9 +39,9 @@ def get_body_profile(
     user: User = Depends(require_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    profile = ensure_body_defaults(db)
-    weight = latest_weight(db)
-    targets = compute_targets_for_day(db, to_date_key(datetime.now()))
+    profile = ensure_body_defaults(db, user.id)
+    weight = latest_weight(db, user.id)
+    targets = compute_targets_for_day(db, to_date_key(datetime.now()), user.id)
     return {
         "profile": serialize_profile(profile),
         "latestWeight": serialize_weight(weight) if weight else None,
@@ -55,7 +55,7 @@ def update_body_profile(
     user: User = Depends(require_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    profile = ensure_body_defaults(db)
+    profile = ensure_body_defaults(db, user.id)
     profile.height_cm = body.heightCm
     profile.sex = body.sex
     profile.age_years = body.ageYears
@@ -88,7 +88,7 @@ def update_body_profile(
         profile.tir_high_mgdl = float(profile.tir_low_mgdl or 70) + 40
     db.commit()
     db.refresh(profile)
-    targets = compute_targets_for_day(db, to_date_key(datetime.now()))
+    targets = compute_targets_for_day(db, to_date_key(datetime.now()), user.id)
     return {"ok": True, "profile": serialize_profile(profile), "targets": targets}
 
 
@@ -99,7 +99,7 @@ def mark_device_care(
     db: Session = Depends(get_db),
 ) -> dict:
     """Mark cannula site change and/or sensor start without rewriting full body profile."""
-    profile = ensure_body_defaults(db)
+    profile = ensure_body_defaults(db, user.id)
     now = datetime.now().astimezone()
     if body.markCannulaChanged:
         profile.cannula_changed_at = now
@@ -125,14 +125,19 @@ def upsert_weight(
     db: Session = Depends(get_db),
 ) -> dict:
     _require_date(body.date)
-    ensure_body_defaults(db)
-    row = db.query(WeightEntry).filter(WeightEntry.date == body.date).first()
+    ensure_body_defaults(db, user.id)
+    row = (
+        db.query(WeightEntry)
+        .filter(WeightEntry.owner_user_id == user.id, WeightEntry.date == body.date)
+        .first()
+    )
     if row:
         row.weight_kg = body.weightKg
         row.notes = (body.notes or "").strip() or None
     else:
         row = WeightEntry(
             id=str(uuid.uuid4()),
+            owner_user_id=user.id,
             date=body.date,
             weight_kg=body.weightKg,
             notes=(body.notes or "").strip() or None,
@@ -140,7 +145,7 @@ def upsert_weight(
         db.add(row)
     db.commit()
     db.refresh(row)
-    targets = compute_targets_for_day(db, body.date)
+    targets = compute_targets_for_day(db, body.date, user.id)
     return {"ok": True, "weight": serialize_weight(row), "targets": targets}
 
 
@@ -150,6 +155,12 @@ def list_weight(
     user: User = Depends(require_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    ensure_body_defaults(db)
-    rows = db.query(WeightEntry).order_by(WeightEntry.date.desc()).limit(limit).all()
+    ensure_body_defaults(db, user.id)
+    rows = (
+        db.query(WeightEntry)
+        .filter(WeightEntry.owner_user_id == user.id)
+        .order_by(WeightEntry.date.desc())
+        .limit(limit)
+        .all()
+    )
     return {"weights": [serialize_weight(r) for r in rows]}

@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { DEFAULT_API_BASE_URL, getApiBaseUrl, setApiBaseUrl } from '../api/config';
-import { getLastEmail } from '../api/auth';
+import { getLastEmail, takeLoginNotice } from '../api/auth';
 import { useAuth } from '../auth/AuthContext';
 import ScreenHero from '../components/ui/ScreenHero';
 import { FadeIn } from '../components/ui/FadeIn';
@@ -25,6 +25,7 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [editServer, setEditServer] = useState(false);
+  const [notice] = useState<string | null>(() => takeLoginNotice());
   const t = styles(isDark);
 
   useEffect(() => {
@@ -55,6 +56,11 @@ export default function LoginScreen() {
 
       <FadeIn>
         <View style={t.form}>
+          {notice ? (
+            <View style={t.notice} accessibilityRole="alert" accessibilityLiveRegion="polite">
+              <Text style={t.noticeText}>{notice}</Text>
+            </View>
+          ) : null}
           <Text style={t.label}>Email</Text>
           <TextInput
             style={t.input}
@@ -169,6 +175,15 @@ const styles = (isDark: boolean) => {
     },
     serverText: { flex: 1, color: c.muted, fontSize: 13 },
     serverBox: { marginTop: 20 },
+    notice: {
+      marginBottom: 16,
+      padding: 12,
+      borderRadius: HC.radius.md,
+      borderWidth: 1,
+      borderColor: c.border,
+      backgroundColor: c.card,
+    },
+    noticeText: { color: c.ink, fontSize: 14, lineHeight: 20 },
     link: { color: isDark ? HC.tealBright : HC.tealMid, fontWeight: '700', fontSize: 13 },
   });
 };

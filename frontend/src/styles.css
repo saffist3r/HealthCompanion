@@ -995,8 +995,26 @@ textarea:focus-visible {
 .login-shell {
   min-height: 100vh;
   display: grid;
+  grid-template-rows: 1fr auto;
   place-items: center;
   padding: 24px;
+}
+
+.login-footer {
+  padding-top: 16px;
+  font-size: 12px;
+}
+
+.login-footer a {
+  color: var(--dim);
+  text-decoration: none;
+  letter-spacing: 0.04em;
+}
+
+.login-footer a:hover,
+.login-footer a:focus-visible {
+  color: var(--cyan);
+  text-decoration: underline;
 }
 
 .login-card {
@@ -3163,4 +3181,95 @@ textarea:focus-visible {
   grid-column: 1 / -1;
   color: var(--dim);
   font-size: 12px;
+}
+
+/* Public privacy policy (Google Play link). */
+.privacy-page {
+  max-width: 70ch;
+  margin: 0 auto;
+  padding: 20px 20px 56px;
+}
+
+.privacy-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.privacy-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  text-decoration: none;
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.privacy-brand img {
+  border-radius: 8px;
+}
+
+.privacy-body {
+  line-height: 1.65;
+  color: var(--ink-soft);
+  font-size: 16px;
+}
+
+.privacy-body h1 {
+  margin: 40px 0 4px;
+  font-family: var(--display);
+  font-size: clamp(28px, 7vw, 38px);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+
+.privacy-updated {
+  margin: 0 0 24px;
+  font-family: var(--display);
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.privacy-intro {
+  color: var(--ink);
+}
+
+.privacy-body section {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.privacy-body h2 {
+  margin: 0 0 8px;
+  font-family: var(--display);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cyan);
+}
+
+.privacy-body p {
+  margin: 0 0 10px;
+}
+
+.privacy-body ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.privacy-body li {
+  margin-bottom: 8px;
+}
+
+.privacy-body li::marker {
+  color: var(--mint);
 }

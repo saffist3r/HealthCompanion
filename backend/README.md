@@ -67,6 +67,6 @@ Everything is under `/api` (root-level aliases remain for older phone builds and
 | `GEMINI_MODEL` | default `gemini-3.6-flash` |
 | `UPLOAD_DIR` | meal photo storage |
 | `JWT_SECRET` | **required** (32+ chars recommended) — signs sessions and photo links |
-| `DATA_SCOPE` | `household` (default, all users share data) or `owner` |
+| `DATA_SCOPE` | `owner` (default, each account sees only its own data) or `household` (every account sees every device) |
 | `LOGIN_MAX_FAILURES` / `LOGIN_WINDOW_SECONDS` | failed sign-in throttle (default 10 / 900 s) |
 | `UPLOAD_URL_TTL_MINUTES` | signed photo link lifetime (default 7 days) |

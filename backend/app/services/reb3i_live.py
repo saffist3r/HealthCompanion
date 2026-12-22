@@ -339,7 +339,7 @@ def _week_rollup(days: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def build_live_chat_context(db: Session, device_ids: list[str]) -> dict[str, Any]:
+def build_live_chat_context(db: Session, device_ids: list[str], user_id: str) -> dict[str, Any]:
     """Full dossier for live chat: today + yesterday detailed, 7-day rollup, recent debriefs."""
     from app.routers.reports import _load_daily
     from app.services.day_debriefs import list_day_debriefs
@@ -351,7 +351,7 @@ def build_live_chat_context(db: Session, device_ids: list[str]) -> dict[str, Any
 
     loaded: dict[str, dict[str, Any]] = {}
     for key in keys:
-        loaded[key] = _load_daily(db, device_ids, key)
+        loaded[key] = _load_daily(db, device_ids, key, user_id)
 
     yesterday_key = (today_dt - timedelta(days=1)).strftime("%Y-%m-%d")
     today_slim = _slim_day_for_live(loaded[today])
@@ -360,7 +360,7 @@ def build_live_chat_context(db: Session, device_ids: list[str]) -> dict[str, Any
 
     debriefs = []
     try:
-        for row in list_day_debriefs(db, limit=5):
+        for row in list_day_debriefs(db, user_id=user_id, limit=5):
             debriefs.append(
                 {
                     "date": row.date,

@@ -3,17 +3,14 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
 from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.models import BodyProfile, WeightEntry
+from app.models import BodyProfile, Device, WeightEntry
 from app.services.body_calories import calorie_targets
-from app.services.reports import to_date_key
 
 DEFAULT_PROFILE = {
-    "id": "default",
     "height_cm": 178.0,
     "sex": "male",
     "age_years": 30,
@@ -25,8 +22,6 @@ DEFAULT_PROFILE = {
     "tir_goal_pct": 70.0,
     "daily_carb_target_g": 180.0,
 }
-DEFAULT_WEIGHT_KG = 101.4
-
 DEFAULT_TIR_LOW = 70.0
 DEFAULT_TIR_HIGH = 180.0
 DEFAULT_TIR_GOAL_PCT = 70.0
@@ -48,34 +43,44 @@ def glucose_targets_from_profile(profile: BodyProfile | None = None) -> dict[str
     }
 
 
-def household_glucose_targets(db: Session) -> dict[str, float]:
-    return glucose_targets_from_profile(ensure_body_defaults(db))
+def get_profile(db: Session, user_id: str | None) -> BodyProfile | None:
+    """``user_id``'s profile, or None (no account, or nothing saved yet)."""
+    if not user_id:
+        return None
+    return db.query(BodyProfile).filter(BodyProfile.owner_user_id == user_id).first()
 
 
-def ensure_body_defaults(db: Session) -> BodyProfile:
-    profile = db.query(BodyProfile).filter(BodyProfile.id == "default").first()
+def profile_for_devices(db: Session, device_ids: list[str]) -> BodyProfile | None:
+    """Profile of the account that owns ``device_ids`` (None when no single owner)."""
+    if not device_ids:
+        return None
+    owners = {
+        row[0]
+        for row in db.query(Device.owner_user_id).filter(Device.id.in_(device_ids)).distinct().all()
+        if row[0]
+    }
+    return get_profile(db, owners.pop()) if len(owners) == 1 else None
+
+
+def user_glucose_targets(db: Session, user_id: str | None) -> dict[str, float]:
+    return glucose_targets_from_profile(get_profile(db, user_id))
+
+
+def ensure_body_defaults(db: Session, user_id: str) -> BodyProfile:
+    """``user_id``'s profile, created with defaults on first use."""
+    profile = get_profile(db, user_id)
     if not profile:
-        profile = BodyProfile(**DEFAULT_PROFILE)
+        profile = BodyProfile(id=str(uuid.uuid4()), owner_user_id=user_id, **DEFAULT_PROFILE)
         db.add(profile)
         db.commit()
         db.refresh(profile)
-
-    today = to_date_key(datetime.now())
-    if db.query(WeightEntry).count() == 0:
-        db.add(
-            WeightEntry(
-                id=str(uuid.uuid4()),
-                date=today,
-                weight_kg=DEFAULT_WEIGHT_KG,
-                notes="Starting weight",
-            )
-        )
-        db.commit()
     return profile
 
 
-def latest_weight(db: Session, on_or_before: str | None = None) -> WeightEntry | None:
-    q = db.query(WeightEntry)
+def latest_weight(db: Session, user_id: str | None, on_or_before: str | None = None) -> WeightEntry | None:
+    if not user_id:
+        return None
+    q = db.query(WeightEntry).filter(WeightEntry.owner_user_id == user_id)
     if on_or_before:
         q = q.filter(WeightEntry.date <= on_or_before)
     return q.order_by(WeightEntry.date.desc()).first()
@@ -115,11 +120,11 @@ def serialize_profile(profile: BodyProfile) -> dict[str, Any]:
     }
 
 
-def compute_targets_for_day(db: Session, date: str) -> dict[str, Any] | None:
-    profile = ensure_body_defaults(db)
-    weight = latest_weight(db, on_or_before=date)
+def compute_targets_for_day(db: Session, date: str, user_id: str | None) -> dict[str, Any] | None:
+    weight = latest_weight(db, user_id, on_or_before=date)
     if not weight:
         return None
+    profile = get_profile(db, user_id) or BodyProfile(**DEFAULT_PROFILE)
     targets = calorie_targets(
         weight_kg=weight.weight_kg,
         height_cm=profile.height_cm,

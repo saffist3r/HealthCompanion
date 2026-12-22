@@ -13,6 +13,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/app ./app
 COPY backend/alembic.ini ./alembic.ini
 COPY backend/migrations ./migrations
+COPY backend/scripts ./scripts
 COPY media/reb3i /app/media/reb3i
 RUN mkdir -p /app/uploads && chown app:app /app/uploads
 

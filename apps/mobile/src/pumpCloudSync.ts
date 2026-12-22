@@ -146,6 +146,11 @@ export async function pushPumpEventToCloud(event: PumpLogEvent): Promise<void> {
   }
 }
 
+/** Drop pump events queued for upload (used when the account is deleted). */
+export async function clearPumpPending(): Promise<void> {
+  await AsyncStorage.removeItem(PENDING_KEY);
+}
+
 export async function flushPumpPending(): Promise<number> {
   return syncLocalPumpToCloud();
 }

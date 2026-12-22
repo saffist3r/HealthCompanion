@@ -2,15 +2,18 @@ import { AppState } from 'react-native';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   clearAuthSession,
+  forgetLastEmail,
   getAccessToken,
   getAuthUser,
   loginRequest,
   refreshAuthSession,
+  setLoginNotice,
   subscribeAuth,
   type AuthUser,
 } from '../api/auth';
 import { getApiBaseUrl } from '../api/config';
 import { getDeviceId } from '../api/deviceId';
+import { deleteAccount as deleteAccountRequest, type DeleteAccountResult } from '../api/client';
 
 type AuthContextValue = {
   ready: boolean;
@@ -20,6 +23,8 @@ type AuthContextValue = {
   refresh: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Delete the account on the server, then wipe the local session and upload queues. */
+  deleteAccount: (password: string, doneNotice: string) => Promise<DeleteAccountResult>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -73,6 +78,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(null);
   }, []);
 
+  const deleteAccount = useCallback(
+    async (password: string, doneNotice: string): Promise<DeleteAccountResult> => {
+      const result = await deleteAccountRequest(password);
+      if (result !== 'deleted') return result;
+      // Stop background uploads and drop anything queued for this account.
+      const [glucose, pump, activity] = await Promise.all([
+        import('../glucoseCloudSync'),
+        import('../pumpCloudSync'),
+        import('../activityCloudSync'),
+      ]);
+      glucose.stopGlucoseAutoSync();
+      pump.stopPumpAutoSync();
+      activity.stopActivityAutoSync();
+      await Promise.all([
+        glucose.clearGlucosePending().catch(() => {}),
+        pump.clearPumpPending().catch(() => {}),
+        forgetLastEmail().catch(() => {}),
+      ]);
+      setLoginNotice(doneNotice);
+      await clearAuthSession();
+      setUser(null);
+      setToken(null);
+      return result;
+    },
+    []
+  );
+
   const value = useMemo(
     () => ({
       ready,
@@ -82,8 +114,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refresh,
       signIn,
       signOut,
+      deleteAccount,
     }),
-    [ready, user, token, refresh, signIn, signOut]
+    [ready, user, token, refresh, signIn, signOut, deleteAccount]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

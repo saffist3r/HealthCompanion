@@ -116,7 +116,7 @@ def list_activity(
         return {"activity": serialize_activity(best) if best else None}
 
     q = db.query(ActivityDay)
-    if ids:
+    if ids is not None:
         q = q.filter(ActivityDay.device_id.in_(ids))
     rows = q.order_by(ActivityDay.date.desc()).limit(limit * 3).all()
     by_date: dict[str, ActivityDay] = {}

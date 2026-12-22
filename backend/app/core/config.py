@@ -34,8 +34,9 @@ class Settings(BaseSettings):
     # Failed logins allowed per email / client IP inside the window before 429
     login_max_failures: int = 10
     login_window_seconds: int = 15 * 60
-    # "household": every user sees all devices' data. "owner": users see only devices they own.
-    data_scope: str = "household"
+    # "owner" (default): each user sees only the devices they own.
+    # "household": every user also sees every other account's device data (legacy family mode).
+    data_scope: str = "owner"
     admin_email: str = ""
     admin_password: str = ""
     admin_name: str = "Admin"
