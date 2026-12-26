@@ -63,6 +63,19 @@ Read-only machine access, with a key from `INTEGRATION_KEYS` (`Authorization: Be
 - `GET /integrations/evening-brief?date=YYYY-MM-DD`: yesterday and today so far, for the night planner
 - `GET /integrations/monthly-summary?end=YYYY-MM&months=1..3`: monthly averages (sleep, steps, sport, time in range) for the personal coach
 
+`INTEGRATION_KEYS` is a comma-separated list of `name:sha256hex[:resource[+resource]]`. It holds only the SHA-256 of each key, never the key:
+
+```
+INTEGRATION_KEYS=planner:<sha256hex>,coach:<sha256hex>:monthly-summary,both:<sha256hex>:evening-brief+monthly-summary
+```
+
+- Resources are the route names, in lowercase: `evening-brief`, `monthly-summary`.
+- Without a resource list (older entries), a key reads `evening-brief` only.
+- An unknown resource grants nothing. A malformed entry is ignored; the other entries keep working.
+- A missing or unknown key gets 401, a valid key without the resource gets 403.
+
+New key and its hash: `KEY="hc_$(openssl rand -hex 32)"; printf %s "$KEY" | shasum -a 256`
+
 ## Env
 
 | Variable | Purpose |
@@ -72,6 +85,7 @@ Read-only machine access, with a key from `INTEGRATION_KEYS` (`Authorization: Be
 | `GEMINI_MODEL` | default `gemini-3.6-flash` |
 | `UPLOAD_DIR` | meal photo storage |
 | `JWT_SECRET` | **required** (32+ chars recommended) — signs sessions and photo links |
+| `INTEGRATION_KEYS` | hashed read-only keys for `/integrations/*`, see [Endpoints](#endpoints) (empty = none) |
 | `DATA_SCOPE` | `owner` (default, each account sees only its own data) or `household` (every account sees every device) |
 | `LOGIN_MAX_FAILURES` / `LOGIN_WINDOW_SECONDS` | failed sign-in throttle (default 10 / 900 s) |
 | `UPLOAD_URL_TTL_MINUTES` | signed photo link lifetime (default 7 days) |

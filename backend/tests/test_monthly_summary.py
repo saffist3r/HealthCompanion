@@ -28,7 +28,7 @@ from app.routers import integrations
 from app.services.monthly_summary import merge_day
 
 URL = "/integrations/monthly-summary"
-AUTH = {"Authorization": f"Bearer {os.environ['TEST_INTEGRATION_KEY']}"}
+AUTH = {"Authorization": f"Bearer {os.environ['TEST_COACH_KEY']}"}
 EMPTY = {
     "sleep": {"avgHours": None, "nights": 0},
     "steps": {"avgPerDay": None, "days": 0},

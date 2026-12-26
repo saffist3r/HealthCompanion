@@ -9,6 +9,7 @@ from pathlib import Path
 # Configure the app before anything imports app.core.config (settings are cached).
 _TMP = Path(tempfile.mkdtemp(prefix="hc-tests-"))
 _INTEGRATION_KEY = "hc_test_" + secrets.token_hex(16)
+_COACH_KEY = "hc_test_" + secrets.token_hex(16)
 os.environ.update(
     {
         "DATABASE_URL": f"sqlite:///{_TMP / 'test.db'}",
@@ -20,7 +21,9 @@ os.environ.update(
         "CORS_ORIGINS": "http://localhost:5173",
         "API_DOCS_ENABLED": "false",
         "TEST_INTEGRATION_KEY": _INTEGRATION_KEY,
-        "INTEGRATION_KEYS": f"agents-hub:{hashlib.sha256(_INTEGRATION_KEY.encode()).hexdigest()}",
+        "TEST_COACH_KEY": _COACH_KEY,
+        "INTEGRATION_KEYS": f"agents-hub:{hashlib.sha256(_INTEGRATION_KEY.encode()).hexdigest()},"
+        f"coach:{hashlib.sha256(_COACH_KEY.encode()).hexdigest()}:monthly-summary",
     }
 )
 
