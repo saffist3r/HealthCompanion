@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Monthly summary for the personal coach**: read-only `GET /integrations/monthly-summary?end=YYYY-MM&months=1..3` with the same integration keys as the evening brief. Per Paris month: average sleep and steps, workouts and minutes, padel matches, time in range, each average with the number of days behind it. No readings, hypo/hyper events, mg/dL averages, meals, insulin, injuries, care visits, mood or notes
+
 ## [1.15.3] - 2026-12-22
 
 ### Changed

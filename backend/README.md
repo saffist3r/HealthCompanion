@@ -58,6 +58,11 @@ Everything is under `/api` (root-level aliases remain for older phone builds and
 - `GET /api/reports/daily|weekly|dashboard`
 - `GET /api/uploads/{file}?exp=…&sig=…` (signed meal photo links)
 
+Read-only machine access, with a key from `INTEGRATION_KEYS` (`Authorization: Bearer <key>`), primary account only:
+
+- `GET /integrations/evening-brief?date=YYYY-MM-DD`: yesterday and today so far, for the night planner
+- `GET /integrations/monthly-summary?end=YYYY-MM&months=1..3`: monthly averages (sleep, steps, sport, time in range) for the personal coach
+
 ## Env
 
 | Variable | Purpose |
