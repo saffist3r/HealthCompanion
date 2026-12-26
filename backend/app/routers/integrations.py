@@ -1,7 +1,8 @@
 """Read-only machine access for trusted automations (e.g. the agents-hub night planner).
 
 Callers authenticate with an integration key (`Authorization: Bearer <key>`), configured on the server as
-SHA-256 hashes in INTEGRATION_KEYS. Keys are read-only and only reach the endpoints in this router.
+SHA-256 hashes in INTEGRATION_KEYS, as comma-separated ``name:sha256hex[:resource[+resource]]``. Keys are
+read-only and only reach the resources they list (EVENING_BRIEF, MONTHLY_SUMMARY) in this router.
 The brief is deliberately minimal: summaries and events, no raw glucose curve, meals, photos, insulin data
 or care-visit notes. The monthly summary is narrower still: averages and counts only.
 """
@@ -11,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import re
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -33,22 +35,53 @@ PARIS = ZoneInfo("Europe/Paris")
 _EXCLUDED_INSIGHT_PREFIXES = ("Pump log", "Care:")
 
 
-def require_integration(authorization: str | None = Header(default=None)) -> str:
-    """Return the integration name for a valid key, else 401. Constant-time compare against every hash."""
-    auth = authorization or ""
-    raw = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
-    if not raw:
-        raise HTTPException(status_code=401, detail="Missing integration key")
-    digest = hashlib.sha256(raw.encode()).hexdigest()
-    found = None
-    for pair in get_settings().integration_keys.split(","):
-        name, _, stored = pair.strip().partition(":")
-        stored = stored.strip().lower()
-        if name and len(stored) == 64 and hmac.compare_digest(stored, digest):
-            found = name
-    if found is None:
-        raise HTTPException(status_code=401, detail="Invalid integration key")
-    return found
+EVENING_BRIEF = "evening-brief"
+MONTHLY_SUMMARY = "monthly-summary"
+_RESOURCES = frozenset({EVENING_BRIEF, MONTHLY_SUMMARY})
+# Entries without a resource list predate it: they keep what existed then, and never gain a newer resource.
+_LEGACY_RESOURCES = frozenset({EVENING_BRIEF})
+
+
+def _parse_keys(raw: str) -> list[tuple[str, str, frozenset[str]]]:
+    """(name, hash, resources) per valid entry; malformed entries are skipped, unknown resources dropped."""
+    out = []
+    for entry in raw.split(","):
+        name, *rest = (part.strip() for part in entry.split(":"))
+        if not name or len(rest) not in (1, 2) or not re.fullmatch(r"[0-9a-f]{64}", rest[0].lower()):
+            continue
+        resources = _LEGACY_RESOURCES
+        if len(rest) == 2:
+            resources = _RESOURCES & {r.strip() for r in rest[1].split("+")}
+        out.append((name, rest[0].lower(), resources))
+    return out
+
+
+def require_integration(resource: str) -> Callable[..., str]:
+    """Dependency returning the integration name for a key that may read ``resource``.
+
+    401 for a missing or unknown key, 403 for a valid key without this resource. Constant-time compare
+    against every hash.
+    """
+
+    def check(authorization: str | None = Header(default=None)) -> str:
+        auth = authorization or ""
+        raw = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+        if not raw:
+            raise HTTPException(status_code=401, detail="Missing integration key")
+        digest = hashlib.sha256(raw.encode()).hexdigest()
+        found = None
+        granted: frozenset[str] = frozenset()
+        for name, stored, resources in _parse_keys(get_settings().integration_keys):
+            if hmac.compare_digest(stored, digest):
+                found = name
+                granted |= resources
+        if found is None:
+            raise HTTPException(status_code=401, detail="Invalid integration key")
+        if resource not in granted:
+            raise HTTPException(status_code=403, detail="This integration key cannot read this resource")
+        return found
+
+    return check
 
 
 def _pick(d: dict[str, Any] | None, keys: tuple[str, ...]) -> dict[str, Any]:
@@ -149,10 +182,10 @@ def _injuries(daily: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
-@router.get("/evening-brief")
+@router.get(f"/{EVENING_BRIEF}")
 def evening_brief(
     date: str | None = Query(None, description="Paris day to plan for (YYYY-MM-DD); default today"),
-    integration: str = Depends(require_integration),
+    integration: str = Depends(require_integration(EVENING_BRIEF)),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """Yesterday's completed day + today so far, for planning tonight's activity and sleep."""
@@ -180,12 +213,12 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-@router.get("/monthly-summary", response_model=MonthlySummaryOut)
+@router.get(f"/{MONTHLY_SUMMARY}", response_model=MonthlySummaryOut)
 def monthly_summary(
     end: str | None = Query(None, description="Last month to return (YYYY-MM); default the current Paris month"),
     # A string, so that a bad value is a 400 like the other checks here and not FastAPI's 422.
     months: str = Query("2", description="Number of months, 1 to 3"),
-    integration: str = Depends(require_integration),
+    integration: str = Depends(require_integration(MONTHLY_SUMMARY)),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """Monthly averages of the primary account for the personal coach, oldest month first.

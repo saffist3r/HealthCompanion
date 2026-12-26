@@ -40,7 +40,8 @@ class Settings(BaseSettings):
     admin_email: str = ""
     admin_password: str = ""
     admin_name: str = "Admin"
-    # Read-only keys for /integrations/* as "name:sha256hex,..." (only hashes, never raw keys).
+    # Read-only keys for /integrations/* as "name:sha256hex[:resource[+resource]],..." (only hashes, never raw
+    # keys). Resources: evening-brief, monthly-summary. Without a list, a key reads evening-brief only.
     integration_keys: str = ""
     # Swagger/ReDoc/OpenAPI schema; off in production (k8s sets API_DOCS_ENABLED=false).
     api_docs_enabled: bool = True
