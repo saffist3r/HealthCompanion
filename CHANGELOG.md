@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.15.0-coach.1] - 2026-12-26
+
+Released on top of 1.15.0, without the changes of 1.15.1 to 1.15.3.
+
+### Added
+
+- **Monthly summary for the personal coach**: read-only `GET /integrations/monthly-summary?end=YYYY-MM&months=1..3` with an integration key that lists `monthly-summary`. Per Paris month: average sleep and steps, workouts and minutes, padel matches, time in range, each average with the number of days behind it. No readings, hypo/hyper events, mg/dL averages, meals, insulin, injuries, care visits, mood or notes
+- **Integration keys limited per endpoint**: `INTEGRATION_KEYS` entries take an optional resource list, `name:sha256hex:monthly-summary` or `name:sha256hex:evening-brief+monthly-summary`. Existing `name:sha256hex` entries keep reading the evening brief and cannot read the monthly summary; a valid key without the resource gets 403
+
 ## [1.15.0] - 2026-12-22
 
 ### Added

@@ -364,3 +364,41 @@ class DashboardOut(BaseModel):
     recentMeals: list[MealOut]
     dailyReport: dict[str, Any]
     weeklyReport: dict[str, Any]
+
+
+class MonthlySleepOut(BaseModel):
+    avgHours: float | None
+    nights: int
+
+
+class MonthlyStepsOut(BaseModel):
+    avgPerDay: int | None
+    days: int
+
+
+class MonthlySportOut(BaseModel):
+    workouts: int
+    workoutMinutes: int
+    padelMatches: int
+
+
+class MonthlyGlucoseOut(BaseModel):
+    timeInRangePct: float | None
+    days: int
+
+
+class MonthOut(BaseModel):
+    month: str
+    complete: bool
+    through: str
+    sleep: MonthlySleepOut
+    steps: MonthlyStepsOut
+    sport: MonthlySportOut
+    glucose: MonthlyGlucoseOut
+
+
+class MonthlySummaryOut(BaseModel):
+    """Everything the personal coach may read. Adding a field needs the owner's approval."""
+
+    timezone: str
+    months: list[MonthOut]

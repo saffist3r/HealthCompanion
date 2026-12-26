@@ -3,14 +3,15 @@
 Callers authenticate with an integration key (`Authorization: Bearer <key>`), configured on the server as
 SHA-256 hashes in INTEGRATION_KEYS. Keys are read-only and only reach the endpoints in this router.
 The brief is deliberately minimal: summaries and events, no raw glucose curve, meals, photos, insulin data
-or care-visit notes.
+or care-visit notes. The monthly summary is narrower still: averages and counts only.
 """
 
 from __future__ import annotations
 
 import hashlib
 import hmac
-from datetime import datetime, timedelta
+import re
+from datetime import datetime, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -21,6 +22,8 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.deps import household_device_ids, primary_user
 from app.routers.reports import _load_daily
+from app.schemas import MonthlySummaryOut
+from app.services.monthly_summary import build_monthly_summary
 
 router = APIRouter(prefix="/integrations", tags=["integrations"])
 
@@ -170,4 +173,49 @@ def evening_brief(
         "yesterday": _day_brief(yesterday_daily),
         "todaySoFar": _day_brief(today_daily),
         "injuries": _injuries(today_daily),
+    }
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+@router.get("/monthly-summary", response_model=MonthlySummaryOut)
+def monthly_summary(
+    end: str | None = Query(None, description="Last month to return (YYYY-MM); default the current Paris month"),
+    # A string, so that a bad value is a 400 like the other checks here and not FastAPI's 422.
+    months: str = Query("2", description="Number of months, 1 to 3"),
+    integration: str = Depends(require_integration),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Monthly averages of the primary account for the personal coach, oldest month first.
+
+    The owner approved exactly these fields (MonthlySummaryOut drops anything else). Days and months are
+    Europe/Paris. ``complete`` is false for the running month, whose ``through`` is today. An average with
+    no data is null with a count of 0; days without data are left out, never counted as zero.
+
+    - ``sleep.avgHours``: mean of the sleep hours typed in the morning check-ins, over the ``nights`` that
+      have one, dated by the day of the check-in. An empty or 0 value is a missing night.
+    - ``steps.avgPerDay``: mean of the daily totals over the ``days`` with steps. Today is left out because
+      it is not finished. With several devices the highest total of a day is used, not the sum.
+    - ``sport.workouts`` / ``workoutMinutes``: watch sessions and hand-logged ones, without padel (counted
+      apart) and without walks (already in the steps). A session found in both places counts once, with the
+      longer duration. AI workout plans are not sessions and are ignored.
+    - ``sport.padelMatches``: per day, the matches logged by hand, or 1 when only the watch saw padel.
+    - ``glucose.timeInRangePct``: readings inside the profile's target range / all readings of the month.
+      Pooled over readings, not a mean of daily percentages, so a day with a few readings does not weigh as
+      much as a full one. ``days`` is the number of days with at least one reading, today included.
+    """
+    today = _now().astimezone(PARIS).date()
+    month = (end or "").strip() or today.strftime("%Y-%m")
+    if not re.fullmatch(r"20[0-9]{2}-(0[1-9]|1[0-2])", month):
+        raise HTTPException(status_code=400, detail="end must be YYYY-MM")
+    if month > today.strftime("%Y-%m"):
+        raise HTTPException(status_code=400, detail="end must not be a future month")
+    if months not in ("1", "2", "3"):
+        raise HTTPException(status_code=400, detail="months must be 1, 2 or 3")
+    last_month = datetime.strptime(month, "%Y-%m").date()
+    return {
+        "timezone": "Europe/Paris",
+        "months": build_monthly_summary(db, primary_user(db), last_month, int(months), today),
     }
